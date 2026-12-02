@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from urllib.parse import parse_qs, urlsplit
 
-from agent import approval, memory
+from agent import approval, evolution, handoff, memory, vision
 from agent.context import (
     ContextConfig,
     ContextManager,
@@ -28,7 +28,7 @@ from agent.context import (
 )
 from agent.hooks import HookManager
 from agent.llm import create_llm_client
-from agent.loop import run_agent_turn, run_agent_turn_stream
+from agent.loop import TurnCancelledError, run_agent_turn, run_agent_turn_stream
 from agent.prompts import ConversationContext, build_system_prompt
 from agent.telemetry import TrajectoryRecorder, read_trajectories
 from agent.tools import ToolContext
@@ -38,6 +38,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 DEMO_USER_IDS = ("U001", "U002", "U003", "U004")
 MAX_MESSAGE_LENGTH = 4000
 MAX_BODY_BYTES = 16 * 1024
+MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024
 DEFAULT_HISTORY_PAGE_SIZE = 15
 
 
@@ -69,14 +70,21 @@ class ChatService:
         context_config: ContextConfig | None = None,
         start_profile_cron: bool = False,
         enable_graceful_degradation: bool = False,
+        online_cases_path: Path = evolution.ONLINE_CASES_PATH,
+        vision_client: Any = None,
+        vision_model: str = "",
     ) -> None:
         self.client = client
         self.model = model
         self.db_path = db_path
+        self.online_cases_path = online_cases_path
+        self.vision_client = vision_client
+        self.vision_model = vision_model
         self.enable_graceful_degradation = enable_graceful_degradation
         self._browsers: dict[str, BrowserSession] = {}
         self._contexts: dict[str, ConversationContext] = {}
         self._user_locks: dict[str, threading.RLock] = {}
+        self._active_cancels: dict[str, threading.Event] = {}
         self._lock = threading.Lock()
         self._drain_cond = threading.Condition(self._lock)
         self._draining = False
@@ -91,6 +99,7 @@ class ChatService:
             "degraded_turns": 0,
             "overflow_recoveries": 0,
             "tool_loops_broken": 0,
+            "output_sanitized": 0,
         }
         self._attach_resilience_telemetry()
         self.recorder = TrajectoryRecorder(
@@ -120,6 +129,7 @@ class ChatService:
             "turn.degraded": "degraded_turns",
             "context.overflow_recovered": "overflow_recoveries",
             "tool.loop_broken": "tool_loops_broken",
+            "guardrail.output_sanitized": "output_sanitized",
         }
         for ev_name, key in mapping.items():
             def _make_cb(counter_key: str) -> Callable[[Any], None]:
@@ -208,13 +218,19 @@ class ChatService:
         return ConversationContext(build_system_prompt(user["name"], user["tier"]))
 
     def _get_or_load_context(self, user_id: str) -> ConversationContext:
-        """按 user_id 获取或从 SQLite 恢复该买家的模型上下文。"""
+        """按 user_id 获取或从 SQLite 恢复该买家的模型上下文，并同步最新静态系统提示词。"""
         ctx = self._contexts.get(user_id)
         if ctx is not None:
             return ctx
         sid = _canonical_session_id(user_id)
         restored = memory.load_session(sid, user_id, db_path=self.db_path)
-        ctx = restored[0] if restored is not None else self._new_context(user_id)
+        if restored is not None:
+            ctx = restored[0]
+            user = db.get_user(user_id, db_path=self.db_path)
+            if user is not None and ctx.to_messages() and ctx.to_messages()[0].get("role") == "system":
+                ctx.to_messages()[0]["content"] = build_system_prompt(user["name"], user["tier"])
+        else:
+            ctx = self._new_context(user_id)
         self._contexts[user_id] = ctx
         return ctx
 
@@ -298,6 +314,7 @@ class ChatService:
                 "messages": page["messages"],
                 "has_more": page["has_more"],
                 "next_before_id": page["next_before_id"],
+                "handoff": handoff.get_handoff_state(user_id, db_path=self.db_path),
             }
 
     def switch_user(self, browser: BrowserSession, user_id: str) -> dict[str, Any]:
@@ -319,6 +336,26 @@ class ChatService:
         with self.track_request():
             with self._user_lock(user_id):
                 self.sync_events(user_id)
+                handoff.record_buyer_sentiment(
+                    user_id, message, db_path=self.db_path, hooks=self.hooks
+                )
+                h_state = handoff.get_handoff_state(user_id, db_path=self.db_path)
+                if h_state["mode"] == "HUMAN_ASSIGNED":
+                    # 人工专员接管中：AI 彻底静默（0 LLM），仅记录买家消息同步给坐席台
+                    ctx = self._get_or_load_context(user_id)
+                    ctx.add_user_message(message)
+                    self._save_user_context(user_id, ctx)
+                    memory.append_chat_message(user_id, "user", message, db_path=self.db_path)
+                    page = memory.get_chat_history(user_id, limit=DEFAULT_HISTORY_PAGE_SIZE, db_path=self.db_path)
+                    return {
+                        "reply": "",
+                        "human_assigned": True,
+                        "handoff": h_state,
+                        "messages": page["messages"],
+                        "has_more": page["has_more"],
+                        "next_before_id": page["next_before_id"],
+                    }
+
                 ctx = self._get_or_load_context(user_id)
                 next_context = copy.deepcopy(ctx)
                 tool_ctx = ToolContext(
@@ -347,13 +384,23 @@ class ChatService:
                     "next_before_id": page["next_before_id"],
                 }
 
+    def cancel_active_turn(self, user_id: str) -> bool:
+        """向该用户当前正在执行的旧流式轮次发送抢占取消信号（无需拿用户锁，立刻唤醒旧流退出）。"""
+        with self._lock:
+            evt = self._active_cancels.get(user_id)
+        if evt is not None:
+            evt.set()
+            return True
+        return False
+
     def chat_stream(
         self,
         browser: BrowserSession,
         message: str,
         emit_event: Callable[[str, dict[str, Any]], None],
+        supersede: bool = False,
     ) -> dict[str, Any]:
-        """原生 SSE 流式聊天：实时推送工具状态、逐字文本 delta、下单卡片，并持久化落库。"""
+        """原生 SSE 流式聊天：实时推送工具进度、逐字 delta、下单卡片，支持时机 1/2a 抢占取消不留幽灵消息。"""
         message = message.strip()
         if not message:
             raise ValueError("请输入消息")
@@ -361,39 +408,69 @@ class ChatService:
             raise ValueError(f"消息不能超过 {MAX_MESSAGE_LENGTH} 个字符")
 
         user_id = browser.user_id
+        if supersede:
+            self.cancel_active_turn(user_id)
+
         with self.track_request():
             with self._user_lock(user_id):
-                self.sync_events(user_id)
-                ctx = self._get_or_load_context(user_id)
-                next_context = copy.deepcopy(ctx)
-                tool_ctx = ToolContext(
-                    user_id=user_id,
-                    session_id=_canonical_session_id(user_id),
-                    db_path=self.db_path,
-                )
-                reply, card = run_agent_turn_stream(
-                    client=self.client,
-                    model=self.model,
-                    context=next_context,
-                    tool_ctx=tool_ctx,
-                    user_input=message,
-                    on_text_delta=lambda text: emit_event("delta", {"text": text}),
-                    on_status=lambda text: emit_event("status", {"text": text}),
-                    on_card=lambda c: emit_event("card", {"card": c}),
-                    hooks=self.hooks,
-                    context_manager=self.context_manager,
-                    graceful_degradation=self.enable_graceful_degradation,
-                )
-                self._save_user_context(user_id, next_context)
-                u_msg = memory.append_chat_message(user_id, "user", message, db_path=self.db_path)
-                a_msg = memory.append_chat_message(
-                    user_id, "assistant", reply, card=card, db_path=self.db_path
-                )
-                return {
-                    "reply": reply,
-                    "user_message": u_msg,
-                    "assistant_message": a_msg,
-                }
+                my_cancel = threading.Event()
+                with self._lock:
+                    self._active_cancels[user_id] = my_cancel
+                try:
+                    self.sync_events(user_id)
+                    handoff.record_buyer_sentiment(
+                        user_id, message, db_path=self.db_path, hooks=self.hooks
+                    )
+                    h_state = handoff.get_handoff_state(user_id, db_path=self.db_path)
+                    if h_state["mode"] == "HUMAN_ASSIGNED":
+                        # 人工专员接管中：AI 彻底静默（0 LLM），消息直接送达商家坐席台
+                        ctx = self._get_or_load_context(user_id)
+                        ctx.add_user_message(message)
+                        self._save_user_context(user_id, ctx)
+                        u_msg = memory.append_chat_message(user_id, "user", message, db_path=self.db_path)
+                        return {
+                            "reply": "",
+                            "human_assigned": True,
+                            "handoff": h_state,
+                            "user_message": u_msg,
+                            "assistant_message": None,
+                        }
+
+                    ctx = self._get_or_load_context(user_id)
+                    next_context = copy.deepcopy(ctx)
+                    tool_ctx = ToolContext(
+                        user_id=user_id,
+                        session_id=_canonical_session_id(user_id),
+                        db_path=self.db_path,
+                    )
+                    reply, card = run_agent_turn_stream(
+                        client=self.client,
+                        model=self.model,
+                        context=next_context,
+                        tool_ctx=tool_ctx,
+                        user_input=message,
+                        on_text_delta=lambda text: emit_event("delta", {"text": text}),
+                        on_status=lambda text: emit_event("status", {"text": text}),
+                        on_card=lambda c: emit_event("card", {"card": c}),
+                        hooks=self.hooks,
+                        context_manager=self.context_manager,
+                        graceful_degradation=self.enable_graceful_degradation,
+                        cancel_event=my_cancel,
+                    )
+                    self._save_user_context(user_id, next_context)
+                    u_msg = memory.append_chat_message(user_id, "user", message, db_path=self.db_path)
+                    a_msg = memory.append_chat_message(
+                        user_id, "assistant", reply, card=card, db_path=self.db_path
+                    )
+                    return {
+                        "reply": reply,
+                        "user_message": u_msg,
+                        "assistant_message": a_msg,
+                    }
+                finally:
+                    with self._lock:
+                        if self._active_cancels.get(user_id) is my_cancel:
+                            self._active_cancels.pop(user_id, None)
 
     def confirm_order(
         self,
@@ -443,6 +520,110 @@ class ChatService:
                     "merchant": self.merchant_state(user_id=user_id),
                 }
 
+    def upload_evidence(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """买家上传图片凭证：魔数校验留档 + VLM 结构化提取 + 仅将精简事实注入主模型上下文。"""
+        data_url = payload.get("data_url")
+        if not isinstance(data_url, str) or not data_url.strip():
+            raise ValueError("请选择要上传的图片凭证")
+        note = str(payload.get("note", "")).strip()
+        if len(note) > 500:
+            raise ValueError("图片附言不能超过 500 个字符")
+        order_id = str(payload.get("order_id", "")).strip()
+
+        user_id = browser.user_id
+        with self.track_request():
+            with self._user_lock(user_id):
+                self.sync_events(user_id)
+                record = vision.save_and_analyze_evidence(
+                    user_id=user_id,
+                    data_url=data_url,
+                    note=note,
+                    order_id=order_id,
+                    db_path=self.db_path,
+                    vision_client=self.vision_client,
+                    vision_model=self.vision_model,
+                    hooks=self.hooks,
+                )
+                if note:
+                    handoff.record_buyer_sentiment(
+                        user_id, note, db_path=self.db_path, hooks=self.hooks
+                    )
+                evidence_card = {
+                    "type": "evidence_image",
+                    "evidence_id": record["evidence_id"],
+                    "image_url": record["image_url"],
+                    "order_id": record["order_id"],
+                    "analysis": record["analysis"],
+                    "vision_mode": record["vision_mode"],
+                }
+                context_text = vision.format_evidence_for_context(record, note=note)
+                h_state = handoff.get_handoff_state(user_id, db_path=self.db_path)
+
+                if h_state["mode"] == "HUMAN_ASSIGNED":
+                    # 人工专员接管中：AI 保持静默（0 LLM），仅记录图片与精简事实供坐席查验
+                    ctx = self._get_or_load_context(user_id)
+                    ctx.add_user_message(context_text)
+                    self._save_user_context(user_id, ctx)
+                    u_msg = memory.append_chat_message(
+                        user_id=user_id,
+                        role="user",
+                        content=note or "[上传图片凭证]",
+                        card=evidence_card,
+                        db_path=self.db_path,
+                    )
+                    return {
+                        "evidence": record,
+                        "user_message": u_msg,
+                        "assistant_message": None,
+                        "human_assigned": True,
+                        "handoff": h_state,
+                        "merchant": self.merchant_state(user_id=user_id),
+                    }
+
+                ctx = self._get_or_load_context(user_id)
+                next_context = copy.deepcopy(ctx)
+                tool_ctx = ToolContext(
+                    user_id=user_id,
+                    session_id=_canonical_session_id(user_id),
+                    db_path=self.db_path,
+                )
+                reply = run_agent_turn(
+                    client=self.client,
+                    model=self.model,
+                    context=next_context,
+                    tool_ctx=tool_ctx,
+                    user_input=context_text,
+                    hooks=self.hooks,
+                    context_manager=self.context_manager,
+                    graceful_degradation=self.enable_graceful_degradation,
+                )
+                self._save_user_context(user_id, next_context)
+                u_msg = memory.append_chat_message(
+                    user_id=user_id,
+                    role="user",
+                    content=note or "[上传图片凭证]",
+                    card=evidence_card,
+                    db_path=self.db_path,
+                )
+                a_msg = memory.append_chat_message(
+                    user_id=user_id,
+                    role="assistant",
+                    content=reply,
+                    db_path=self.db_path,
+                )
+                return {
+                    "evidence": record,
+                    "user_message": u_msg,
+                    "assistant_message": a_msg,
+                    "human_assigned": False,
+                    "handoff": h_state,
+                    "merchant": self.merchant_state(user_id=user_id),
+                }
+
     # ---------- 商家后台运营与风控接口（F-008 双视角） ----------
 
     def merchant_state(self, user_id: str = "U001") -> dict[str, Any]:
@@ -483,6 +664,15 @@ class ChatService:
 
         _, health_payload = self.health_status()
 
+        escalation_queue = handoff.list_escalation_queue(db_path=self.db_path)
+        current_handoff = handoff.get_handoff_state(active_uid, db_path=self.db_path)
+        recent_for_agent = memory.get_chat_history(
+            active_uid, limit=12, db_path=self.db_path
+        )["messages"]
+        open_esc_cnt = sum(1 for t in escalation_queue if t["status"] == "待处理")
+        if current_handoff["mode"] == "HUMAN_ASSIGNED" and open_esc_cnt == 0:
+            open_esc_cnt = 1
+
         return {
             "config": cfg,
             "approvals": approvals_list,
@@ -496,6 +686,19 @@ class ChatService:
                 "guardrail_hits": guardrail_hits,
             },
             "resilience_status": health_payload,
+            "handoff_overview": {
+                "current_user_id": active_uid,
+                "current_handoff": current_handoff,
+                "escalation_queue": escalation_queue,
+                "open_escalations_count": open_esc_cnt,
+                "recent_chat": recent_for_agent,
+            },
+            "evidence_uploads": vision.list_evidence_uploads(
+                db_path=self.db_path, limit=12
+            ),
+            "evolution": evolution.get_evolution_summary(
+                db_path=self.db_path, online_cases_path=self.online_cases_path
+            ),
             "memory_overview": {
                 "user_id": active_uid,
                 "profile": profile,
@@ -511,6 +714,197 @@ class ChatService:
         """手动立即触发一次 2 小时画像 Cron 批处理（便于演示与验收，无新历史的用户 0 LLM 跳过）。"""
         report = self.profile_cron.trigger_now()
         return {"report": report, "merchant": self.merchant_state(user_id=user_id)}
+
+    # ---------- 线上反馈捕错 + 受控自进化飞轮接口 ----------
+
+    def submit_feedback(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        rating = str(payload.get("rating", "")).strip().lower()
+        reason = str(payload.get("reason", "")).strip()
+        raw_mid = payload.get("message_id")
+        message_id = int(raw_mid) if raw_mid is not None and str(raw_mid).strip() else None
+        target_uid = str(payload.get("user_id", "")).strip() or browser.user_id
+        if target_uid not in DEMO_USER_IDS:
+            target_uid = browser.user_id
+
+        rec = evolution.submit_feedback(
+            user_id=target_uid,
+            rating=rating,
+            reason=reason,
+            message_id=message_id,
+            user_input=str(payload.get("user_input", "")),
+            assistant_reply=str(payload.get("assistant_reply", "")),
+            tool_trace=payload.get("tool_trace") if isinstance(payload.get("tool_trace"), list) else None,
+            db_path=self.db_path,
+            hooks=self.hooks,
+        )
+        return {"feedback": rec, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def draft_evolution_lesson(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        case_id = str(payload.get("case_id", "")).strip()
+        if not case_id:
+            raise ValueError("缺少有效的 case_id")
+        expected = str(payload.get("expected_behavior", "")).strip()
+        lesson = evolution.draft_lesson_from_feedback(
+            case_id=case_id,
+            expected_behavior=expected,
+            client=self.client,
+            model=self.model,
+            db_path=self.db_path,
+            hooks=self.hooks,
+        )
+        return {"lesson": lesson, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def create_evolution_lesson(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        lesson = evolution.create_manual_lesson(
+            title=str(payload.get("title", "")),
+            trigger_keywords=str(payload.get("trigger_keywords", "")),
+            correct_guidance=str(payload.get("correct_guidance", "")),
+            avoid_pattern=str(payload.get("avoid_pattern", "")),
+            publish_immediately=bool(payload.get("publish", False)),
+            db_path=self.db_path,
+            hooks=self.hooks,
+        )
+        return {"lesson": lesson, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def publish_evolution_lesson(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        lesson_id = str(payload.get("lesson_id", "")).strip()
+        if not lesson_id:
+            raise ValueError("缺少有效的 lesson_id")
+        lesson = evolution.publish_lesson(
+            lesson_id=lesson_id,
+            title=payload.get("title") if "title" in payload else None,
+            trigger_keywords=payload.get("trigger_keywords") if "trigger_keywords" in payload else None,
+            correct_guidance=payload.get("correct_guidance") if "correct_guidance" in payload else None,
+            avoid_pattern=payload.get("avoid_pattern") if "avoid_pattern" in payload else None,
+            db_path=self.db_path,
+            hooks=self.hooks,
+        )
+        return {"lesson": lesson, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def set_evolution_lesson_status(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        lesson_id = str(payload.get("lesson_id", "")).strip()
+        status = str(payload.get("status", "")).strip()
+        if not lesson_id or not status:
+            raise ValueError("缺少有效的 lesson_id 或 status")
+        lesson = evolution.set_lesson_status(
+            lesson_id=lesson_id,
+            status=status,
+            db_path=self.db_path,
+            hooks=self.hooks,
+        )
+        return {"lesson": lesson, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def export_evolution_eval(
+        self,
+        browser: BrowserSession,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        case_id = str(payload.get("case_id", "")).strip()
+        if not case_id:
+            raise ValueError("缺少有效的 case_id")
+        category = str(payload.get("category", "aftersales")).strip()
+        inc = payload.get("must_contain_any")
+        exc = payload.get("must_not_contain")
+        exported = evolution.export_feedback_to_eval_case(
+            case_id=case_id,
+            category=category,
+            must_contain_any=inc if isinstance(inc, list) else None,
+            must_not_contain=exc if isinstance(exc, list) else None,
+            db_path=self.db_path,
+            online_cases_path=self.online_cases_path,
+            hooks=self.hooks,
+        )
+        return {"exported": exported, "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    # ---------- 人工坐席接管接口（BOT_ACTIVE <-> HUMAN_ASSIGNED） ----------
+
+    def takeover_handoff(
+        self, browser: BrowserSession, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        target_uid = str(payload.get("user_id", "")).strip() or browser.user_id
+        if target_uid not in DEMO_USER_IDS:
+            raise ValueError("请选择有效的演示账号")
+        ticket_id = str(payload.get("ticket_id", "")).strip()
+        agent_name = str(payload.get("agent_name", "售后专员·小陈")).strip() or "售后专员·小陈"
+        with self._user_lock(target_uid):
+            res = handoff.take_over_session(
+                user_id=target_uid,
+                ticket_id=ticket_id,
+                agent_name=agent_name,
+                db_path=self.db_path,
+                hooks=self.hooks,
+            )
+            if res.get("notice_message"):
+                ctx = self._get_or_load_context(target_uid)
+                ctx.add_system_event(res["notice_message"]["content"])
+                self._save_user_context(target_uid, ctx)
+        return {"handoff": res["handoff"], "merchant": self.merchant_state(user_id=browser.user_id)}
+
+    def reply_as_human_agent(
+        self, browser: BrowserSession, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        target_uid = str(payload.get("user_id", "")).strip() or browser.user_id
+        if target_uid not in DEMO_USER_IDS:
+            raise ValueError("请选择有效的演示账号")
+        msg_text = str(payload.get("message", "")).strip()
+        agent_name = str(payload.get("agent_name", "")).strip()
+        with self._user_lock(target_uid):
+            res = handoff.send_human_agent_message(
+                user_id=target_uid,
+                content=msg_text,
+                agent_name=agent_name,
+                db_path=self.db_path,
+                hooks=self.hooks,
+            )
+            ctx = self._get_or_load_context(target_uid)
+            ctx.add_system_event(f"[人工专员回复] {msg_text}")
+            self._save_user_context(target_uid, ctx)
+        return {
+            "message": res["message"],
+            "handoff": res["handoff"],
+            "merchant": self.merchant_state(user_id=browser.user_id),
+        }
+
+    def release_handoff(
+        self, browser: BrowserSession, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        target_uid = str(payload.get("user_id", "")).strip() or browser.user_id
+        if target_uid not in DEMO_USER_IDS:
+            raise ValueError("请选择有效的演示账号")
+        ticket_id = str(payload.get("ticket_id", "")).strip()
+        note = str(payload.get("resolution_note", "")).strip()
+        with self._user_lock(target_uid):
+            res = handoff.release_to_bot(
+                user_id=target_uid,
+                resolution_note=note,
+                ticket_id=ticket_id,
+                db_path=self.db_path,
+                hooks=self.hooks,
+            )
+            ctx = self._get_or_load_context(target_uid)
+            ctx.add_system_event(res["receipt_text"])
+            self._save_user_context(target_uid, ctx)
+        return {"handoff": res["handoff"], "merchant": self.merchant_state(user_id=browser.user_id)}
 
     def update_merchant_config(self, payload: dict[str, Any]) -> dict[str, Any]:
         updates: dict[str, Any] = {}
@@ -590,12 +984,12 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                 browser_id,
             )
 
-        def _read_json(self) -> dict[str, Any]:
+        def _read_json(self, max_bytes: int = MAX_BODY_BYTES) -> dict[str, Any]:
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError as exc:
                 raise ValueError("请求长度无效") from exc
-            if length <= 0 or length > MAX_BODY_BYTES:
+            if length <= 0 or length > max_bytes:
                 raise ValueError("请求内容为空或过长")
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                 raise ValueError("请使用 JSON 格式提交")
@@ -635,13 +1029,32 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
 
             if path == "/api/events":
                 browser_id, browser = self._browser()
+                qs = parse_qs(parsed.query)
+                after_id: int | None = None
+                try:
+                    if "after_id" in qs and qs["after_id"][0].strip():
+                        after_id = int(qs["after_id"][0])
+                except ValueError:
+                    after_id = None
                 pushed = service.sync_events(browser.user_id)
                 page = memory.get_chat_history(
                     browser.user_id, limit=DEFAULT_HISTORY_PAGE_SIZE, db_path=service.db_path
                 )
+                new_msgs = (
+                    memory.get_chat_messages_after(
+                        browser.user_id, after_id=after_id, db_path=service.db_path
+                    )
+                    if after_id is not None
+                    else []
+                )
                 self._json(
                     HTTPStatus.OK,
-                    {"events": pushed, "messages": page["messages"]},
+                    {
+                        "events": pushed,
+                        "new_messages": new_msgs,
+                        "messages": page["messages"],
+                        "handoff": handoff.get_handoff_state(browser.user_id, db_path=service.db_path),
+                    },
                     browser_id,
                 )
                 return
@@ -657,6 +1070,20 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
             if path == "/api/merchant/state":
                 browser_id, browser = self._browser()
                 self._json(HTTPStatus.OK, service.merchant_state(user_id=browser.user_id), browser_id)
+                return
+
+            if path.startswith("/api/uploads/"):
+                fname = path[len("/api/uploads/") :]
+                if not vision.SAFE_UPLOAD_FILENAME_RE.match(fname):
+                    self._json(HTTPStatus.NOT_FOUND, {"error": "图片凭证不存在"})
+                    return
+                fpath = service.db_path.parent / "uploads" / fname
+                if not fpath.is_file():
+                    self._json(HTTPStatus.NOT_FOUND, {"error": "图片凭证不存在"})
+                    return
+                ext = fname.rsplit(".", 1)[-1].lower()
+                mime_map = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+                self._send(HTTPStatus.OK, fpath.read_bytes(), mime_map.get(ext, "application/octet-stream"))
                 return
 
             assets = {
@@ -683,6 +1110,7 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
             try:
                 payload = self._read_json()
                 message = payload.get("message")
+                supersede = bool(payload.get("supersede", False))
                 if not isinstance(message, str) or not message.strip():
                     raise ValueError("请输入消息")
                 if len(message.strip()) > MAX_MESSAGE_LENGTH:
@@ -705,8 +1133,15 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                 self.wfile.flush()
 
             try:
-                done_payload = service.chat_stream(browser, message, _send_sse)
+                done_payload = service.chat_stream(
+                    browser, message, _send_sse, supersede=supersede
+                )
                 _send_sse("done", done_payload)
+            except TurnCancelledError:
+                try:
+                    _send_sse("cancelled", {"reason": "superseded"})
+                except Exception:
+                    pass
             except ServiceDrainingError as exc:
                 try:
                     _send_sse("error", {"error": str(exc), "draining": True})
@@ -729,10 +1164,20 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
             allowed_post = (
                 "/api/session",
                 "/api/chat",
+                "/api/upload/evidence",
                 "/api/orders/confirm",
+                "/api/feedback",
                 "/api/merchant/config",
                 "/api/merchant/approvals/resolve",
                 "/api/merchant/profile-cron/run",
+                "/api/merchant/evolution/draft",
+                "/api/merchant/evolution/create",
+                "/api/merchant/evolution/publish",
+                "/api/merchant/evolution/status",
+                "/api/merchant/evolution/export-eval",
+                "/api/merchant/handoff/takeover",
+                "/api/merchant/handoff/reply",
+                "/api/merchant/handoff/release",
                 "/api/merchant/reset",
             )
             if path not in allowed_post:
@@ -746,7 +1191,11 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                 elif path == "/api/merchant/profile-cron/run":
                     result = service.run_profile_cron_now(user_id=browser.user_id)
                 else:
-                    payload = self._read_json()
+                    payload = self._read_json(
+                        max_bytes=MAX_UPLOAD_BODY_BYTES
+                        if path == "/api/upload/evidence"
+                        else MAX_BODY_BYTES
+                    )
                     if path == "/api/session":
                         user_id = payload.get("user_id")
                         if not isinstance(user_id, str):
@@ -757,6 +1206,8 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                         if not isinstance(message, str):
                             raise ValueError("请输入消息")
                         result = service.chat(browser, message)
+                    elif path == "/api/upload/evidence":
+                        result = service.upload_evidence(browser, payload)
                     elif path == "/api/orders/confirm":
                         draft_id = payload.get("draft_id")
                         approve_flag = payload.get("approve", True)
@@ -764,8 +1215,26 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                         if not isinstance(draft_id, str) or not isinstance(approve_flag, bool):
                             raise ValueError("缺少有效的 draft_id 或 approve 参数")
                         result = service.confirm_order(browser, draft_id, approve_flag, addr)
+                    elif path == "/api/feedback":
+                        result = service.submit_feedback(browser, payload)
                     elif path == "/api/merchant/config":
                         result = service.update_merchant_config(payload)
+                    elif path == "/api/merchant/evolution/draft":
+                        result = service.draft_evolution_lesson(browser, payload)
+                    elif path == "/api/merchant/evolution/create":
+                        result = service.create_evolution_lesson(browser, payload)
+                    elif path == "/api/merchant/evolution/publish":
+                        result = service.publish_evolution_lesson(browser, payload)
+                    elif path == "/api/merchant/evolution/status":
+                        result = service.set_evolution_lesson_status(browser, payload)
+                    elif path == "/api/merchant/evolution/export-eval":
+                        result = service.export_evolution_eval(browser, payload)
+                    elif path == "/api/merchant/handoff/takeover":
+                        result = service.takeover_handoff(browser, payload)
+                    elif path == "/api/merchant/handoff/reply":
+                        result = service.reply_as_human_agent(browser, payload)
+                    elif path == "/api/merchant/handoff/release":
+                        result = service.release_handoff(browser, payload)
                     else:
                         approval_id = payload.get("approval_id")
                         approve_flag = payload.get("approve")

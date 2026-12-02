@@ -4,6 +4,59 @@
 
 ---
 
+## Session 026 | 2026-12-02
+- **目标**：落地第 3 期——**多模态图片凭证上传与 VLM 结构化核验闭环（复用 DashScope `qwen-vl-plus`）**，并重写纯 UTF-8 生产级 `README.md`
+- **完成内容**：
+  - `backend/db.py` & `agent/vision.py`（新增）& `.env.example` & `.gitignore`：新增 `evidence_uploads` 表；实现二进制魔数严格校验（PNG/JPG/WebP ≤4MB，防伪造脚本上传）、本地留档 `data/uploads/EVD-XXXX.<ext>`（已加入 `.gitignore`）、复用 DashScope Key 调用 OpenAI 兼容视觉模型（默认 `qwen-vl-plus`）的 4 层 JSON 防御结构化核验、离线/超时优雅降级为「原图留档待人工核验」，以及 `format_evidence_for_context()`（仅向主模型注入 ~100 字结构化事实，绝不塞入 base64 原图拖慢推理与破坏 KV Cache）。
+  - `web/server.py`：新增 `POST /api/upload/evidence`（独立 6MB 请求体上限，不放宽普通接口 16KB 限制）与 `GET /api/uploads/<filename>`（正则严格校验文件名，彻底防路径穿越）；支持 `BOT_ACTIVE` 自动触发主模型即时结合 VLM 事实回复、以及 `HUMAN_ASSIGNED` 下 AI 保持 0 LLM 静默仅留档推送坐席台；`GET /api/merchant/state` 同步下发 `evidence_uploads`。
+  - `web/static/{index.html,styles.css,app.js}`：买家输入框新增 📷 图片凭证上传按钮与聊天气泡缩略图+VLM 标签卡片；右侧商家控制台【人工接管】页同步新增「买家上传的图片凭证（VLM 核验留档）」查验区，支持点击查看大图与破损/故障标红预警。
+  - `README.md`：以纯 UTF-8 重写完整作品集展示文档（解决 Git 历史二进制误判），涵盖系统架构表、实测 DeepSeek v1→v2 Eval 基准与一键启动命令。
+- **改动文件**：
+  - `agent/vision.py`（新增）、`tests/test_vision.py`（新增）
+  - `backend/db.py`、`web/server.py`、`web/static/index.html`、`web/static/styles.css`、`web/static/app.js`、`.env.example`、`.gitignore`、`README.md`、`AGENTS.md`、`progress.md`（更新）
+- **验证结果**：`node --check web/static/app.js` 0 错；`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **74/74 tests PASSED (20.815s)**；已重启 `http://127.0.0.1:8001` 新版服务。
+
+---
+
+## Session 025 | 2026-12-02
+- **目标**：落地第 2 期生产能力——**人工坐席接管状态机（`BOT_ACTIVE` ↔ `HUMAN_ASSIGNED`）+ 负向情绪预警 + 运行时出站护栏（Output Guardrail）**，并同步优化对话口语节奏与修复前端 `[hidden]` 样式 bug
+- **完成内容**：
+  - `backend/db.py` & `agent/handoff.py`（新增）& `agent/memory.py`：新增 `session_handoffs` 状态表与 `get_chat_messages_after()` 增量拉取；实现运行时确定性出站护栏 `sanitize_outbound_reply()`（实时拦截/脱敏内部风控词、11 位手机号/18 位身份证 PII、违禁绝对化承诺）、负向情绪预警 `record_buyer_sentiment()`，以及完整的人工接管状态机（`take_over_session` / `send_human_agent_message` / `release_to_bot` / `list_escalation_queue`）。
+  - `agent/loop.py` & `web/server.py`：主循环出口实时挂载 Output Guardrail；人工接管态（`HUMAN_ASSIGNED`）下买家发消息 AI 彻底静默（0 LLM），新增 `/api/merchant/handoff/{takeover,reply,release}` 与 `/api/events?after_id=` 增量推送；结案交还 AI 时自动将 `[人工专员回复]` 与 `[人工结案回执]` 同步至上下文，无缝衔接。
+  - `web/static/{index.html,styles.css,app.js}`：修复 `.fb-reason-box` 被 `display:flex` 覆盖 `[hidden]` 导致常显的样式问题；右侧商家控制台新增 **【人工接管】** 标签页（展示 `ESC-*` 工单队列、高情绪预警标红、一键接入、人工专员直发输入框与完结交还 AI）；左侧买家端动态切换 `AI 助手 / 人工专员` 状态栏并渲染专员气泡。
+  - `agent/prompts.py`：同步调优真人客服沟通风格（纯寒暄一句自然回应、禁止机械罗列数据库字段清单、禁止每轮复读同一引导尾句、僵持时留白）。
+- **改动文件**：
+  - `agent/handoff.py`（新增）、`tests/test_handoff_output_guard.py`（新增）
+  - `backend/db.py`、`agent/memory.py`、`agent/prompts.py`、`agent/loop.py`、`web/server.py`、`web/static/index.html`、`web/static/styles.css`、`web/static/app.js`、`AGENTS.md`、`progress.md`（更新）
+- **验证结果**：`node --check` 0 错；`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **70/70 tests PASSED (14.504s)**；已重启 `http://127.0.0.1:8001` 新版服务。
+
+---
+
+## Session 024 | 2026-12-02
+- **目标**：重构对话轮次节奏——彻底移除前端人工防抖等待横幅，升级为 **前后端联动「0ms 乐观秒发 + 3 个真实时机点决策 + 后端 `cancel_event` 真取消（带写库保护）」**
+- **完成内容**：
+  - `agent/loop.py`：新增 `TurnCancelledError` 与 `cancel_event` 抢占检查点（步前、调模型前、流式逐 chunk、工具执行前），并加硬写库保护底线（若前置步骤已产生真实写库/审批/下单卡片则绝不半路丢弃）。
+  - `web/server.py`：`ChatService` 维护按 `user_id` 维度的 `_active_cancels`，`/api/chat/stream` 支持 `supersede: true` 立刻取消旧流释放锁，且取消的旧轮次绝不写入 `chat_messages` / `sessions`（零幽灵回复）。
+  - `web/static/{index.html,app.js}`：彻底删除前端暂存栏；用户发任何消息永远 0ms 秒发；依据 AI 实时状态在 3 个节点自然决策（未吐字或 ≤15 字客套开头时静默抢占合并；已吐 >15 字干货或出卡片时自动顺接排队不删屏；已回完则自然开启下一轮）。
+- **改动文件**：
+  - `agent/loop.py`、`web/server.py`、`web/static/index.html`、`web/static/app.js`、`tests/test_resilience.py`、`progress.md`
+- **验证结果**：`node --check` 0 错；`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **67/67 tests PASSED (15.836s)**；已重启 `http://127.0.0.1:8001` 新版服务。
+
+---
+
+## Session 023 | 2026-12-02
+- **目标**：落地第 1 期重点能力——**受控自进化飞轮与线上 Bad Case 评测沉淀 + 连续拆条消息智能防抖合并**
+- **完成内容**：
+  - `backend/db.py` & `agent/evolution.py`（新增）：新增 `feedback_cases` 与 `learned_lessons` 表；实现买家 👍/👎 捕错回溯、AI 辅助起草（4 层 JSON 防御）+ 商家审核发布/一键停用回滚、防自进化投毒确定性安全门禁（拦截跳过审批/泄露风控词/提示词覆盖/违禁承诺）、0ms 中英混合分词按需检索（带命中避坑计数）、一键沉淀至 `evals/online_cases.json` 并校验、以及业务级 ROI 指标汇总（CSAT、拦截高危资金、避坑命中、在线回归用例数）。
+  - `agent/context.py` & `agent/loop.py` & `evals/run_eval.py`：在 `ContextManager.prepare_messages` 尾部 Slot 4（当前轮 `user` 消息正前方）按需注入 Top-2 已发布纠偏经验，**绝不修改顶部 `STATIC_SYSTEM_PROMPT`（保住 89% Prefix KV Cache）**，无关问题 0 噪音；`evals/run_eval.py` 新增 `--include-online` 联跑线上沉淀回归用例。
+  - `web/server.py` & `web/static/{index.html,styles.css,app.js}`：新增 6 个反馈与进化 API（`/api/feedback`、`/api/merchant/evolution/{draft,create,publish,status,export-eval}`）；买家每条 AI 回复下方接入 👍/👎 反馈条；实现**连续拆条消息 1.8s 智能防抖合并**（不阻塞输入、每条即时上屏、继续打字自动顺延、支持「立即发送」与流式 `AbortController` 打断）；右侧商家后台新增 **【进化评测】** 标签页展示业务 ROI、Bad Case 队列与受控纠偏经验库。
+- **改动文件**：
+  - `agent/evolution.py`（新增）、`tests/test_evolution.py`（新增）
+  - `backend/db.py`、`agent/context.py`、`agent/loop.py`、`evals/run_eval.py`、`web/server.py`、`web/static/index.html`、`web/static/styles.css`、`web/static/app.js`、`AGENTS.md`、`progress.md`（更新）
+- **验证结果**：`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **65/65 tests PASSED (14.321s)**；已重启 `http://127.0.0.1:8001` 新版服务。
+
+---
+
 ## Session 022 | 2026-12-02
 - **目标**：修复坏/空/孤立工具结果污染重试与多轮上下文问题（L1 工具就地重试 + 坏结果标准化 `recovery_hint` 补充 + 拼 Prompt 前成对清理孤立与过期坏工具调用对）
 - **完成内容**：

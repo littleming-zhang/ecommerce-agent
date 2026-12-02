@@ -26,9 +26,10 @@ from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 from unittest.mock import patch
 
+from agent import memory
 from agent.context import ContextManager
 from agent.hooks import HookManager
-from agent.loop import run_agent_turn, run_agent_turn_stream
+from agent.loop import TurnCancelledError, run_agent_turn, run_agent_turn_stream
 from agent.prompts import ConversationContext, build_system_prompt
 from agent.resilience import CircuitBreaker, ResilientLLMClient
 from agent.tools import ToolContext, execute_tool
@@ -530,6 +531,126 @@ class TestProductionResilience(unittest.TestCase):
         self.assertEqual(sanitized_events[0]["dropped_dangling_tools"], 3)  # tc_missing + tc_stray + tc_dead_orphan
         self.assertEqual(sanitized_events[0]["dropped_bad_tool_pairs"], 2)  # tc_hist_bad + tc_s1_empty
         self.assertEqual(sanitized_events[0]["enriched_latest_bad_tools"], 1)  # tc_s2_corrupt
+
+    def test_supersede_cancels_inflight_stream_with_zero_ghost_messages(self) -> None:
+        """时机 1/2a 抢占合并：旧流在未写库前收到 supersede 取消信号，立即退出且绝不写入幽灵消息到数据库。"""
+        old_started = threading.Event()
+        release_old = threading.Event()
+
+        def _slow_old_stream():
+            old_started.set()
+            # 模拟等待首字期间（Pre-TTFT）收到新消息抢占
+            release_old.wait(timeout=3.0)
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="旧的幽灵问候回复", tool_calls=None))],
+                usage=None,
+            )
+
+        def _fast_new_stream():
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="已合并处理：ORD-1002 可退差价 ¥100。", tool_calls=None))],
+                usage=SimpleNamespace(prompt_tokens=500, completion_tokens=20, prompt_cache_hit_tokens=300),
+            )
+
+        client = _SeqClient([lambda _kw: _slow_old_stream(), lambda _kw: _fast_new_stream()])
+        service = ChatService(client, "mock-model", db_path=self.db_path)
+        _, browser = service.get_or_create_browser(None)
+
+        old_outcome: list[str] = []
+
+        def _run_old() -> None:
+            try:
+                service.chat_stream(browser, "你好", lambda _e, _d: None, supersede=False)
+                old_outcome.append("COMPLETED")
+            except TurnCancelledError:
+                old_outcome.append("CANCELLED")
+
+        t_old = threading.Thread(target=_run_old, daemon=True)
+        t_old.start()
+        self.assertTrue(old_started.wait(timeout=2.0))
+
+        # 触发 supersede=True：先唤醒旧流的 cancel_event，再放行旧流迭代器观察其立即中止
+        new_result_holder: list[dict[str, Any]] = []
+
+        def _run_new() -> None:
+            res = service.chat_stream(
+                browser, "你好\nORD-1002 能退差价吗", lambda _e, _d: None, supersede=True
+            )
+            new_result_holder.append(res)
+
+        t_new = threading.Thread(target=_run_new, daemon=True)
+        t_new.start()
+        # 稍等 cancel_active_turn 触发后放行旧流
+        time.sleep(0.05)
+        release_old.set()
+
+        t_old.join(timeout=2.0)
+        t_new.join(timeout=2.0)
+        service.close()
+
+        self.assertEqual(old_outcome, ["CANCELLED"])
+        self.assertEqual(len(new_result_holder), 1)
+        self.assertIn("100", new_result_holder[0]["reply"])
+
+        # 数据库聊天记录里只有合并后的 1 问 1 答，绝无“旧的幽灵问候回复”！
+        hist = memory.get_chat_history("U001", db_path=self.db_path)["messages"]
+        self.assertEqual(len(hist), 2)
+        self.assertEqual(hist[0]["content"], "你好\nORD-1002 能退差价吗")
+        self.assertNotIn("幽灵", json.dumps(hist, ensure_ascii=False))
+
+    def test_cancellation_refuses_to_drop_already_executed_write_tool(self) -> None:
+        """写库保护底线：若 Step 1 已真实生成下单卡片，即使 Step 2 收到 cancel_event 也绝不半路丢弃。"""
+        cancel_ev = threading.Event()
+
+        stream_step1 = [
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=0,
+                                    id="call_committed_card",
+                                    function=SimpleNamespace(
+                                        name="prepare_order_draft",
+                                        arguments='{"product_id":"P003","quantity":1}',
+                                    ),
+                                )
+                            ],
+                        )
+                    )
+                ],
+                usage=None,
+            )
+        ]
+
+        def _step2_after_cancel(_kw: dict[str, Any]):
+            # 模拟 Step 1 已建好草稿卡片后，Step 2 开始前收到取消信号
+            cancel_ev.set()
+            return iter(
+                [
+                    SimpleNamespace(
+                        choices=[SimpleNamespace(delta=SimpleNamespace(content="已为您生成 P003 下单确认卡片。", tool_calls=None))],
+                        usage=None,
+                    )
+                ]
+            )
+
+        client = _SeqClient([iter(stream_step1), _step2_after_cancel])
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-keep-write", db_path=self.db_path)
+
+        reply, card = run_agent_turn_stream(
+            client=client,
+            model="deepseek-chat",
+            context=ctx,
+            tool_ctx=tool_ctx,
+            user_input="帮我下单 1 个 P003",
+            cancel_event=cancel_ev,
+        )
+        self.assertIsNotNone(card)
+        self.assertIn("下单确认卡片", reply)
 
 
 if __name__ == "__main__":

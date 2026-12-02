@@ -365,9 +365,11 @@ def escalate_to_human(
                 "message": f"未在当前登录账号下找到订单 {oid}，无法关联建单。",
             }
 
-    full_summary = clean_summary
-    if suggested_plan.strip():
-        full_summary += f" | 建议处理方案：{suggested_plan.strip()}"
+    clean_issue = clean_summary[:60]
+    clean_reason = suggested_plan.strip()[:60]
+    full_summary = f"问题：{clean_issue}"
+    if clean_reason:
+        full_summary += f" | 转人工原因：{clean_reason}"
 
     with db.get_connection(db_path) as conn:
         if oid:

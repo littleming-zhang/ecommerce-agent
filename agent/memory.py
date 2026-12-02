@@ -317,6 +317,29 @@ def clear_chat_messages(user_id: str, db_path: Path = db.DEFAULT_DB_PATH) -> Non
         conn.execute("DELETE FROM chat_messages WHERE user_id = ?", (user_id,))
 
 
+def get_chat_messages_after(
+    user_id: str,
+    after_id: int,
+    limit: int = 30,
+    db_path: Path = db.DEFAULT_DB_PATH,
+) -> list[dict[str, Any]]:
+    """拉取指定消息 ID 之后的新增消息（供买家端实时接收人工专员回复、接入/结案通知）。"""
+    _ensure_chat_messages_table(db_path)
+    safe_limit = max(1, min(int(limit), 100))
+    with db.get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, role, content, card_json, created_at
+            FROM chat_messages
+            WHERE user_id = ? AND id > ?
+            ORDER BY id ASC
+            LIMIT ?
+            """,
+            (user_id, int(after_id), safe_limit),
+        ).fetchall()
+    return [_row_to_ui_message(r) for r in rows]
+
+
 # ---------- 长期用户画像表（user_profiles）：硬事实走 SQL 0 LLM，软偏好由 2 小时 Cron 批处理维护 ----------
 
 def _ensure_user_profiles_table(db_path: Path) -> None:

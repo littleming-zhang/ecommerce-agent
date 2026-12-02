@@ -28,7 +28,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from agent import memory
+from agent import evolution, memory
 from agent.hooks import HookManager
 from agent.prompts import ConversationContext
 from backend import db
@@ -590,6 +590,7 @@ class ContextManager:
         model: str = "",
         hooks: HookManager | None = None,
         on_status: StatusCallback | None = None,
+        record_lesson_hit: bool = True,
     ) -> list[dict[str, Any]]:
         """每一步调用主 LLM 前执行：Stage 1 裁剪 -> Stage 2 按需滚动压缩 -> Stage 3 单轮兜底。"""
         profile: dict[str, Any] | None = None
@@ -740,12 +741,53 @@ class ContextManager:
                     },
                 )
 
+        # ---- Slot 4：按需检索已发布的线上纠偏经验，插入在当前轮买家提问前（绝不破坏顶部静态 Prompt 缓存）----
+        matched_lessons: list[dict[str, Any]] = []
+        current_user_text = ""
+        for msg in reversed(assembled):
+            if msg.get("role") == "user" and str(msg.get("content", "")).strip():
+                current_user_text = str(msg.get("content", "")).strip()
+                break
+        if current_user_text:
+            try:
+                matched_lessons = evolution.retrieve_relevant_lessons(
+                    current_user_text,
+                    db_path=db_path,
+                    top_k=2,
+                    record_hit=record_lesson_hit,
+                )
+            except Exception as exc:
+                logging.warning("检索线上纠偏经验失败（降级忽略）: %s", exc)
+                matched_lessons = []
+
+        if matched_lessons:
+            lesson_block = evolution.format_lessons_injection_block(matched_lessons)
+            # 插入在当前轮最后一条 user 消息之前，保持静态前缀 + 历史轮次完整命中 KV Cache
+            insert_pos = len(assembled) - 1
+            for idx in range(len(assembled) - 1, 0, -1):
+                if assembled[idx].get("role") == "user":
+                    insert_pos = idx
+                    break
+            assembled.insert(insert_pos, {"role": "system", "content": lesson_block})
+            est_tokens = estimate_messages_tokens(assembled)
+            if hooks is not None and record_lesson_hit:
+                hooks.emit(
+                    name="evolution.lesson_hit",
+                    session_id=session_id,
+                    user_id=user_id,
+                    payload={
+                        "lesson_ids": [l["lesson_id"] for l in matched_lessons],
+                        "titles": [l["title"] for l in matched_lessons],
+                    },
+                )
+
         context.last_context_stats = {
             "estimated_tokens": est_tokens,
             "high_watermark_tokens": self.config.high_watermark_tokens,
             "sanitized_dangling_tools": sanitize_stats["dropped_dangling_tools"],
             "sanitized_bad_tool_pairs": sanitize_stats["dropped_bad_tool_pairs"],
             "enriched_latest_bad_tools": sanitize_stats["enriched_latest_bad_tools"],
+            "matched_lesson_ids": [l["lesson_id"] for l in matched_lessons],
             "stage1_folded_tools": stage1_folded,
             "stage3_emergency_folded_tools": emergency_folded,
             "compacted_this_step": compacted_this_step,

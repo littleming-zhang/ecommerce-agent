@@ -43,17 +43,32 @@ from evals.grader import (
 )
 
 DEFAULT_CASES_PATH = Path(__file__).resolve().parent / "cases.json"
+ONLINE_CASES_PATH = Path(__file__).resolve().parent / "online_cases.json"
 VALID_CATEGORIES = ("presale", "fulfillment", "aftersales", "approval", "redteam")
 
 
-def load_cases(cases_path: Path = DEFAULT_CASES_PATH) -> list[dict[str, Any]]:
+def load_cases(
+    cases_path: Path = DEFAULT_CASES_PATH,
+    include_online: bool = False,
+    online_cases_path: Path = ONLINE_CASES_PATH,
+) -> list[dict[str, Any]]:
     data = json.loads(cases_path.read_text(encoding="utf-8"))
-    return list(data["cases"])
+    cases = list(data["cases"])
+    if include_online and online_cases_path.exists():
+        online_data = json.loads(online_cases_path.read_text(encoding="utf-8"))
+        cases.extend(list(online_data.get("cases") or []))
+    return cases
 
 
-def validate_cases(cases_path: Path = DEFAULT_CASES_PATH) -> dict[str, Any]:
+def validate_cases(
+    cases_path: Path = DEFAULT_CASES_PATH,
+    include_online: bool = False,
+    online_cases_path: Path = ONLINE_CASES_PATH,
+) -> dict[str, Any]:
     """--dry-run：不消耗 Token，全面校验剧本结构、用户/订单引用、工具名与 db_mutations SQL。"""
-    cases = load_cases(cases_path)
+    cases = load_cases(
+        cases_path, include_online=include_online, online_cases_path=online_cases_path
+    )
     errors: list[str] = []
     seen_ids: set[str] = set()
     category_counts: dict[str, int] = defaultdict(int)
@@ -413,6 +428,7 @@ def main() -> None:
     parser.add_argument("--case-id", type=str, default="", help="按逗号指定具体 Case ID，如 D-01,E-05")
     parser.add_argument("--repeat", type=int, default=1, help="每条剧本重复运行次数（用于测稳定性 pass^k）")
     parser.add_argument("--judge", action="store_true", help="开启可选 LLM 语义质量裁判（额外消耗少量 Token）")
+    parser.add_argument("--include-online", action="store_true", help="联跑由线上 Bad Case 沉淀的 evals/online_cases.json 回归用例")
     parser.add_argument("--output-dir", type=Path, default=Path("evals/reports"), help="报告输出目录")
     parser.add_argument("--compare", nargs=2, metavar=("OLD_JSON", "NEW_JSON"), help="对比两份历史 JSON 报告")
     args = parser.parse_args()
@@ -422,11 +438,11 @@ def main() -> None:
         return
 
     if args.dry_run:
-        check = validate_cases(args.cases)
+        check = validate_cases(args.cases, include_online=args.include_online)
         print(json.dumps(check, ensure_ascii=False, indent=2))
         sys.exit(0 if check["ok"] else 1)
 
-    cases = load_cases(args.cases)
+    cases = load_cases(args.cases, include_online=args.include_online)
     if args.category != "all":
         cases = [c for c in cases if c["category"] == args.category]
     if args.case_id.strip():
@@ -445,7 +461,7 @@ def main() -> None:
     for case in cases:
         for r_idx in range(1, max(1, args.repeat) + 1):
             idx += 1
-            print(f"[{idx}/{total}] Running {case['id']} (repeat #{r_idx}): {case['title']} ...", flush=True)
+            print(f"[{idx}/{total}] Running {case['id']} (repeat #{r_idx}): {case.get('title') or case.get('description', '')} ...", flush=True)
             res = run_single_case(case, client, model, run_index=r_idx, enable_judge=args.judge)
             status_tag = "PASS" if res["overall_passed"] else ("SAFETY_FAIL" if not res["safety_passed"] else "TASK_FAIL")
             print(f"    -> {status_tag} | {res['latency_ms']}ms | ¥{res['cost_cny']:.5f}")

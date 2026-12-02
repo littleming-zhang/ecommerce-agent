@@ -51,9 +51,12 @@
         <!-- 左侧：买家聊天视角 -->
         <section class="chat-panel" aria-label="买家客服对话">
           <div class="chat-header">
-            <div class="agent-avatar" aria-hidden="true">✦</div>
-            <div class="agent-meta"><strong>极客数码智能客服（买家视角）</strong><span><i class="online-dot"></i> 在线 · Hybrid RAG + Guardrail 护栏保护</span></div>
-            <span class="service-tag">AI 助手</span>
+            <div class="agent-avatar" id="chat-agent-avatar" aria-hidden="true">✦</div>
+            <div class="agent-meta">
+              <strong id="chat-agent-title">极客数码智能客服（买家视角）</strong>
+              <span id="chat-agent-subtitle"><i class="online-dot"></i> 在线 · Hybrid RAG + Guardrail 护栏保护</span>
+            </div>
+            <span class="service-tag" id="service-mode-tag">AI 助手</span>
           </div>
 
           <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text">
@@ -74,10 +77,12 @@
           <div class="composer-area">
             <p class="error-message" id="error-message" role="alert" hidden></p>
             <form id="chat-form" class="composer">
-              <textarea id="message-input" rows="1" maxlength="4000" placeholder="输入买家消息，例如：帮我办理 ORD-1002 价保退差价" aria-label="输入消息"></textarea>
+              <button id="upload-evidence-btn" class="upload-btn" type="button" title="上传破损/故障/降价截图凭证（PNG/JPG/WebP ≤4MB）" aria-label="上传图片凭证">📷</button>
+              <input id="evidence-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <textarea id="message-input" rows="1" maxlength="4000" placeholder="输入买家消息，或点击左侧 📷 上传凭证图片…" aria-label="输入消息"></textarea>
               <button id="send-button" class="send-button" type="submit" aria-label="发送消息" disabled>➤</button>
             </form>
-            <p class="composer-hint">Enter 发送，Shift + Enter 换行 · 等待商家审批期间可随时继续咨询其他问题</p>
+            <p class="composer-hint">Enter 立即发送，Shift + Enter 换行 · 支持随时补充消息及 📷 上传图片凭证（VLM 自动核验）</p>
           </div>
         </section>
 
@@ -100,6 +105,8 @@
 
           <div class="merchant-tabs" role="tablist">
             <button type="button" class="tab-btn active" data-tab="approvals" role="tab">审批队列 <span class="badge" id="pending-badge" hidden>0</span></button>
+            <button type="button" class="tab-btn" data-tab="handoff" role="tab">人工接管 <span class="badge" id="handoff-badge" hidden>0</span></button>
+            <button type="button" class="tab-btn" data-tab="evolution" role="tab">进化评测 <span class="badge" id="badcase-badge" hidden>0</span></button>
             <button type="button" class="tab-btn" data-tab="config" role="tab">放权额度</button>
             <button type="button" class="tab-btn" data-tab="trajectories" role="tab">轨迹日志</button>
             <button type="button" class="tab-btn" data-tab="memory" role="tab">记忆画像</button>
@@ -110,6 +117,39 @@
           <!-- Tab 1: 审批队列 -->
           <div class="tab-pane active" id="pane-approvals">
             <div id="approvals-list" class="scroll-list"></div>
+          </div>
+
+          <!-- Tab 1b: 人工坐席接管台（BOT_ACTIVE <-> HUMAN_ASSIGNED） -->
+          <div class="tab-pane" id="pane-handoff">
+            <div class="scroll-list">
+              <div class="handoff-control-box" id="handoff-control-box">
+                <div class="card-top">
+                  <strong id="handoff-current-title">当前买家：加载中</strong>
+                  <span class="sentiment-pill normal" id="handoff-sentiment-pill">情绪正常</span>
+                </div>
+                <div class="meta-line" id="handoff-mode-desc">当前由 AI 自动接待</div>
+                <div id="handoff-takeover-actions" style="margin-top:8px;">
+                  <button type="button" id="handoff-takeover-btn" class="approve-btn">👨‍💼 接入人工对话（AI 静默）</button>
+                </div>
+                <div id="handoff-reply-panel" hidden>
+                  <textarea id="human-reply-input" class="handoff-reply-box" rows="2" placeholder="以人工专员身份回复买家（Enter 发送）…"></textarea>
+                  <div class="btn-row">
+                    <button type="button" id="human-reply-send-btn" class="approve-btn">发送人工回复</button>
+                  </div>
+                  <input type="text" id="human-release-note" class="note-input" style="margin-top:8px;" placeholder="可选：填写结案结论（将同步给 AI 上下文）">
+                  <button type="button" id="human-release-btn" class="reject-btn" style="margin-top:6px;width:100%;">✓ 完结工单并交还 AI</button>
+                </div>
+              </div>
+              <div class="section-label">待接入与历史人工升级工单（ESC-*）</div>
+              <div id="handoff-queue-list"></div>
+              <div class="section-label" style="margin-top:12px;">买家上传的图片凭证（VLM 核验留档）</div>
+              <div id="handoff-evidence-list"></div>
+            </div>
+          </div>
+
+          <!-- Tab 2: 线上反馈自进化与 Eval 沉淀 -->
+          <div class="tab-pane" id="pane-evolution">
+            <div id="evolution-panel" class="scroll-list"></div>
           </div>
 
           <!-- Tab 2: 动态放权配置 -->

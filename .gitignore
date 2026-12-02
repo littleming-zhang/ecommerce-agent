@@ -4,11 +4,12 @@
 .env.*.local
 !.env.example
 
-# Local SQLite runtime DB & trajectory logs
+# Local SQLite runtime DB, uploads & trajectory logs
 data/*.db
 data/*.db-wal
 data/*.db-shm
 data/*.jsonl
+data/uploads/
 
 # Python caches & virtualenvs
 __pycache__/

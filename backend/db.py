@@ -240,6 +240,62 @@ def init_db(db_path: Path = DEFAULT_DB_PATH, reset: bool = False) -> Path:
                 FOREIGN KEY (user_id) REFERENCES users(user_id),
                 FOREIGN KEY (product_id) REFERENCES products(product_id)
             );
+
+            CREATE TABLE IF NOT EXISTS feedback_cases (
+                case_id TEXT PRIMARY KEY,
+                message_id INTEGER,
+                user_id TEXT NOT NULL,
+                rating TEXT NOT NULL,               -- up / down
+                reason TEXT NOT NULL DEFAULT '',
+                user_input TEXT NOT NULL DEFAULT '',
+                assistant_reply TEXT NOT NULL DEFAULT '',
+                tool_trace_json TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'OPEN', -- OPEN / LESSON_DRAFTED / RESOLVED / DISMISSED
+                exported_eval_id TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS learned_lessons (
+                lesson_id TEXT PRIMARY KEY,
+                source_case_id TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                trigger_keywords TEXT NOT NULL,
+                correct_guidance TEXT NOT NULL,
+                avoid_pattern TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'PENDING_REVIEW', -- PENDING_REVIEW / PUBLISHED / DISABLED / REJECTED
+                hit_count INTEGER NOT NULL DEFAULT 0,
+                last_hit_at TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS session_handoffs (
+                user_id TEXT PRIMARY KEY,
+                mode TEXT NOT NULL DEFAULT 'BOT_ACTIVE', -- BOT_ACTIVE / HUMAN_ASSIGNED
+                active_ticket_id TEXT NOT NULL DEFAULT '',
+                agent_name TEXT NOT NULL DEFAULT '',
+                sentiment_level TEXT NOT NULL DEFAULT 'normal', -- normal / elevated / high
+                sentiment_hits INTEGER NOT NULL DEFAULT 0,
+                handoff_summary TEXT NOT NULL DEFAULT '',
+                taken_over_at TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS evidence_uploads (
+                evidence_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                order_id TEXT NOT NULL DEFAULT '',
+                filename TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                file_size INTEGER NOT NULL,
+                analysis_json TEXT NOT NULL,
+                vision_mode TEXT NOT NULL DEFAULT 'vlm',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            );
             """
         )
 

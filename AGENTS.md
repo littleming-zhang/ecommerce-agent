@@ -32,10 +32,13 @@ ecommerce-agent/
 │   ├── hooks.py        # 轻量旁路事件总线 EventBus（域.动作 + 通配符 * + 故障隔离）
 │   ├── telemetry.py    # Token/Prompt Cache/成本计量与 Trajectory JSONL 落盘插件
 │   ├── context.py      # 上下文工程引擎（每步3级防爆压缩 + 游标滚动摘要 + 4段拼装 + 2h Cron画像批处理）
+│   ├── evolution.py    # 受控自进化飞轮（点踩捕错 + AI起草/安全门禁 + Slot4按需检索 + Eval回归沉淀）
+│   ├── handoff.py      # 人工坐席接管状态机（BOT_ACTIVE/HUMAN_ASSIGNED）+ 情绪预警 + 运行时出站护栏
+│   ├── vision.py       # 多模态图片凭证上传、魔数安全校验、VLM 结构化核验（qwen-vl-plus）与优雅降级
 │   ├── profile_cron.py # 长期用户画像 2 小时定时 Cron 独立入口（0 */2 * * *）
 │   └── memory.py       # 会话/滚动摘要游标持久化、单流聊天分页与 user_profiles 游标分表存储
 ├── backend/            # 独立的模拟电商业务后台（完全解耦于 AI Agent）
-│   ├── db.py           # SQLite 14 张表（含 product_embeddings / chat_messages / order_drafts / user_profiles）+ 12 笔典型 3C 订单
+│   ├── db.py           # SQLite 业务表（含 product_embeddings / chat_messages / order_drafts / user_profiles / session_handoffs / feedback_cases / learned_lessons / evidence_uploads）+ 12 笔典型 3C 订单
 │   ├── retriever.py    # 商品双路 Hybrid RAG（SQL硬过滤 + BM25 + DashScope text-embedding-v3 + RRF）
 │   ├── config.py       # 商家动态策略配置（Fail-Closed 默认全 ¥0 自动额度）
 │   ├── policy.py       # 确定性业务规则引擎（满减拆单/7天无理由/3C激活/定制/价保/质保/改址）
@@ -51,8 +54,11 @@ ecommerce-agent/
     ├── test_guardrail_approval.py
     ├── test_hooks_memory.py
     ├── test_context_engineering.py
+    ├── test_evolution.py
+    ├── test_handoff_output_guard.py
     ├── test_resilience.py
     ├── test_retriever.py
+    ├── test_vision.py
     ├── test_evals.py
     └── test_web.py
 ```

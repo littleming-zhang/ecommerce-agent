@@ -161,3 +161,251 @@ button,select,textarea,input{font:inherit}
   .chat-layout{padding:10px}
   .suggestions{grid-template-columns:1fr}
 }
+
+
+/* 智能防抖合并栏 */
+.debounce-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #eef4ff;
+  border: 1px solid #cfe0ff;
+  color: #1f4ea8;
+  font-size: 12px;
+}
+.flush-btn {
+  border: none;
+  background: #2f6df6;
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.flush-btn:hover { background: #1e5ae0; }
+
+/* 买家消息气泡 👍/👎 反馈条 */
+.feedback-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #e6e9f0;
+}
+.fb-btn {
+  border: 1px solid #e2e6ef;
+  background: #fff;
+  color: #5b6476;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fb-btn:hover { border-color: #2f6df6; color: #2f6df6; }
+.fb-btn.active-up { background: #eaf7ef; border-color: #26a15c; color: #197a44; font-weight: 600; }
+.fb-btn.active-down { background: #fdeeee; border-color: #d94b4b; color: #b92c2c; font-weight: 600; }
+.fb-reason-box {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.fb-reason-input {
+  flex: 1;
+  border: 1px solid #d5dbe8;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* 商家进化评测面板与 ROI 卡片 */
+.roi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.roi-box {
+  background: #f8faff;
+  border: 1px solid #e4eaf6;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.roi-box small { display: block; font-size: 11px; color: #6b7280; }
+.roi-box strong { font-size: 15px; color: #1e293b; }
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #52607a;
+  letter-spacing: 0.04em;
+  margin: 10px 0 6px;
+}
+.lesson-edit-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d8dee9;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  margin-top: 5px;
+  font-family: inherit;
+}
+.mini-action-btn {
+  border: 1px solid #d4dcf0;
+  background: #f6f9ff;
+  color: #2556c2;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mini-action-btn:hover { background: #e8f0ff; }
+
+
+/* 修复 display:flex 覆盖 HTML [hidden] 属性导致的输入框常显问题 */
+[hidden] { display: none !important; }
+
+/* 人工专员气泡与顶部状态标识 */
+.message-row.human_agent { align-items: flex-start; }
+.message-row.human_agent .message-avatar {
+  background: #0f766e;
+  color: #fff;
+  font-weight: 700;
+}
+.message-row.human_agent .message-bubble {
+  background: #ecfdf5;
+  border: 1px solid #99f6e4;
+  color: #134e4a;
+}
+.human-role-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f766e;
+  margin-bottom: 4px;
+}
+.service-tag.human-mode {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+/* 商家侧人工坐席操控面板 */
+.handoff-control-box {
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.handoff-reply-box {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #99f6e4;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  margin: 6px 0;
+}
+.sentiment-pill {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.sentiment-pill.high { background: #fee2e2; color: #b91c1c; }
+.sentiment-pill.elevated { background: #fef3c7; color: #b45309; }
+.sentiment-pill.normal { background: #eef2ff; color: #4338ca; }
+
+/* 多模态图片凭证上传按钮与卡片 */
+.upload-btn {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d7dfec;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.upload-btn:hover:not(:disabled) {
+  background: #eef4ff;
+  border-color: #93c5fd;
+}
+.upload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.evidence-card {
+  margin-top: 6px;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  padding: 8px;
+  max-width: 260px;
+}
+.evidence-thumb-link {
+  display: block;
+  line-height: 0;
+}
+.evidence-thumb {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  max-height: 170px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+}
+.evidence-vlm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.evidence-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.evidence-tag.defect {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.evidence-summary {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
+}
+.merchant-evidence-row {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.merchant-evidence-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #dbe4f0;
+  flex: 0 0 64px;
+}
+.merchant-evidence-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}

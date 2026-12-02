@@ -398,11 +398,11 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     },
                     "summary": {
                         "type": "string",
-                        "description": "清晰简明的问题与已核查事实摘要，方便人工专员直接接手无需买家复述",
+                        "description": "【问题】一句话说清商品型号和核心故障/状况（严格 ≤35 字，如：客户购买的 AirSound Pro 3 耳机无声音）",
                     },
                     "suggested_plan": {
                         "type": "string",
-                        "description": "建议人工专员优先跟进的处理方案（可选）",
+                        "description": "【转人工原因】一句话说清为何需要人工介入（严格 ≤35 字，如：客户不满足只退货，要求额外补偿，需人工沟通）",
                     },
                 },
                 "required": ["summary"],

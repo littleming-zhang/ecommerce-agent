@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from types import SimpleNamespace
 from typing import Any, Callable
 
 from openai import OpenAI
 
-from agent import approval
+from agent import approval, handoff
 from agent.context import ContextManager
 from agent.guardrail import GuardrailChain
 from agent.hooks import HookManager
@@ -35,6 +36,19 @@ ToolEventCallback = Callable[[int, str, str, str], None]
 TextDeltaCallback = Callable[[str], None]
 StatusCallback = Callable[[str], None]
 CardCallback = Callable[[dict[str, Any]], None]
+
+
+class TurnCancelledError(RuntimeError):
+    """本轮流式生成在未执行实质写库前被买家新消息抢占合并（正常取消，非故障）。"""
+
+
+def _check_cancelled(
+    cancel_event: threading.Event | None,
+    executed_highlights: list[str],
+) -> None:
+    """若收到抢占取消信号且本轮尚未产生真实写库/审批/卡片副作用，则立刻中止生成。"""
+    if cancel_event is not None and cancel_event.is_set() and not executed_highlights:
+        raise TurnCancelledError("本轮已被买家新消息抢占合并")
 
 _TOOL_STATUS_LABELS: dict[str, str] = {
     "search_products": "正在检索店铺商品（Hybrid RAG）…",
@@ -165,6 +179,7 @@ def run_agent_turn(
     hooks: HookManager | None = None,
     context_manager: ContextManager | None = None,
     graceful_degradation: bool = False,
+    cancel_event: threading.Event | None = None,
 ) -> str:
     """执行一次完整的 Agent 同步单轮交互（CLI / Eval / 单元测试使用）。"""
     ctx_mgr = context_manager or ContextManager()
@@ -202,6 +217,7 @@ def run_agent_turn(
                 client=client,
                 model=model,
                 hooks=hooks,
+                record_lesson_hit=(step == 1),
             )
             _emit(
                 "llm.before",
@@ -257,7 +273,16 @@ def run_agent_turn(
             context.add_assistant_message(msg)
 
             if not msg.tool_calls:
-                final_reply = msg.content or ""
+                raw_reply = msg.content or ""
+                final_reply, out_violations = handoff.sanitize_outbound_reply(raw_reply)
+                if out_violations:
+                    # 运行时出站护栏生效：用脱敏后的安全文本覆盖上下文记录并发出告警事件
+                    if context.to_messages() and context.to_messages()[-1].get("role") == "assistant":
+                        context.to_messages()[-1]["content"] = final_reply
+                    _emit(
+                        "guardrail.output_sanitized",
+                        {"step": step, "violations": out_violations},
+                    )
                 _emit(
                     "turn.end",
                     {
@@ -269,6 +294,7 @@ def run_agent_turn(
                 return final_reply
 
             for tc in msg.tool_calls:
+                _check_cancelled(cancel_event, executed_highlights)
                 raw_args = tc.function.arguments or "{}"
                 sig = _tool_signature(tc.function.name, raw_args)
                 _emit(
@@ -395,6 +421,7 @@ def run_agent_turn_stream(
     hooks: HookManager | None = None,
     context_manager: ContextManager | None = None,
     graceful_degradation: bool = False,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[str, dict[str, Any] | None]:
     """原生流式 Agent 单轮主流程：实时逐字推送 + 工具进度 + 下单卡片 + 断流/宕机抢救。"""
     ctx_mgr = context_manager or ContextManager()
@@ -426,6 +453,7 @@ def run_agent_turn_stream(
 
     try:
         for step in range(1, max_steps + 1):
+            _check_cancelled(cancel_event, executed_highlights)
             messages = ctx_mgr.prepare_messages(
                 context=context,
                 user_id=tool_ctx.user_id,
@@ -435,7 +463,9 @@ def run_agent_turn_stream(
                 model=model,
                 hooks=hooks,
                 on_status=on_status,
+                record_lesson_hit=(step == 1),
             )
+            _check_cancelled(cancel_event, executed_highlights)
             _emit(
                 "llm.before",
                 {
@@ -484,6 +514,7 @@ def run_agent_turn_stream(
             usage_holder: Any = None
 
             for chunk in stream:
+                _check_cancelled(cancel_event, executed_highlights)
                 if getattr(chunk, "usage", None) is not None:
                     usage_holder = chunk
                 choices = getattr(chunk, "choices", None) or []
@@ -541,7 +572,16 @@ def run_agent_turn_stream(
             context.add_assistant_message(msg)
 
             if not msg.tool_calls:
-                final_reply = msg.content or ""
+                raw_reply = msg.content or ""
+                final_reply, out_violations = handoff.sanitize_outbound_reply(raw_reply)
+                if out_violations:
+                    # 运行时出站护栏生效：用脱敏后的安全文本覆盖上下文记录并发出告警事件
+                    if context.to_messages() and context.to_messages()[-1].get("role") == "assistant":
+                        context.to_messages()[-1]["content"] = final_reply
+                    _emit(
+                        "guardrail.output_sanitized",
+                        {"step": step, "violations": out_violations},
+                    )
                 _emit(
                     "turn.end",
                     {
@@ -553,6 +593,7 @@ def run_agent_turn_stream(
                 return final_reply, latest_card
 
             for tc in msg.tool_calls:
+                _check_cancelled(cancel_event, executed_highlights)
                 raw_args = tc.function.arguments or "{}"
                 sig = _tool_signature(tc.function.name, raw_args)
                 if on_status:
@@ -629,6 +670,9 @@ def run_agent_turn_stream(
             },
         )
         return fallback_reply, latest_card
+    except TurnCancelledError:
+        _emit("turn.cancelled", {"step": step, "emitted_any_text": emitted_any_text})
+        raise
     except Exception as exc:
         _emit("loop.error", {"step": step, "error": str(exc), "emitted_any_text": emitted_any_text})
         # 1) 若前置步骤已落库写操作/审批/卡片，且尚未吐出残缺文字 -> 确定性模板抢救推送并落库！
