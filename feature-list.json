@@ -1,0 +1,224 @@
+{
+  "project": "ecommerce-agent",
+  "description": "3C 电商智能客服 Agent：从单文件 loop.py 起步，按 DESIGN.md 蓝图逐个长出完整生产级能力",
+  "version": "0.2.0",
+  "updated_at": "2026-12-01",
+  "features": [
+    {
+      "id": "F-000",
+      "milestone": "M0",
+      "title": "项目治理、总体设计与自检脚本",
+      "description": "建立 AGENTS.md、DESIGN.md(v1.1)、CLAUDE.md、feature-list.json、progress.md、init.sh。",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "治理与总体设计文档齐全且与代码实际状态一致",
+        "init.sh 可一键完成环境与离线自检"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "AGENTS.md",
+        "DESIGN.md",
+        "CLAUDE.md",
+        "feature-list.json",
+        "progress.md",
+        "init.sh"
+      ]
+    },
+    {
+      "id": "F-001",
+      "milestone": "M1",
+      "title": "清晰分层最小 Agent Loop 闭环（loop.py + 四大核心模块）",
+      "description": "保持 loop.py 只承载纯粹的 Agent 主流程编排，将模型(llm.py)、数据(data.py)、提示词与上下文(prompts.py)、工具与分发(tools.py)高内聚低耦合封装，在 loop.py 对应位置直接调用。",
+      "depends_on": [
+        "F-000"
+      ],
+      "acceptance_criteria": [
+        "loop.py 只呈现完整 Agent 操作主干（上下文构造 -> 模型推理 -> 工具执行 -> 结果回填 -> 最终回复）",
+        "支持离线 --self-test 验证上下文与工具执行管道，填入 DeepSeek Key 后可直接多轮对话并触发工具调用"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "main.py",
+        "agent/__init__.py",
+        "agent/loop.py",
+        "agent/llm.py",
+        "agent/prompts.py",
+        "agent/tools.py",
+        "agent/data.py",
+        "tests/test_agent.py"
+      ]
+    },
+    {
+      "id": "F-002",
+      "milestone": "M2",
+      "title": "独立 backend/ SQLite 3C 业务沙盒与 user_id 越权防护",
+      "description": "彻底将电商业务后台独立到 backend/db.py（SQLite 5 张表，4 类买家 + 8 款商品 + 12 笔真实边界订单），引入服务端强制注入 ToolContext(user_id) 防 IDOR 越权，并在查单数据中屏蔽内部风控标签。",
+      "depends_on": [
+        "F-001"
+      ],
+      "acceptance_criteria": [
+        "支持 4 类模拟买家账号切换与数据库重置",
+        "跨用户查单在 SQL 层直接拦截，且 Tool Schema 严禁暴露 user_id",
+        "查单结果不泄露内部风控字段（如 is_high_risk / return_rate）"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/__init__.py",
+        "backend/db.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "agent/loop.py",
+        "main.py",
+        "tests/test_agent.py"
+      ]
+    },
+    {
+      "id": "F-003",
+      "milestone": "M2",
+      "title": "确定性业务规则引擎（售后资格 / 满减拆单 / 7天价保 / 改址）",
+      "description": "在 backend/policy.py 实现确定性 Python 规则校验（3C 激活不可退、私人定制不可退、满减拆单回扣与赠品提醒、7 天价保精准算差价、1 年质保与过保判定、已退款防重、待发货改址），并注册 3 个 L1 核验工具，绝不让 LLM 心算日期和金额。",
+      "depends_on": [
+        "F-002"
+      ],
+      "acceptance_criteria": [
+        "退货资格、满减拆单金额、价保差价、改址资格全部由确定性代码计算并带完整离线单测（覆盖 ORD-1001 ~ ORD-1012）",
+        "规则输出不泄露内部风控标记（如 is_high_risk），保持与后续风控层解耦"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/policy.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "tests/test_policy.py"
+      ]
+    },
+    {
+      "id": "F-004",
+      "milestone": "M3",
+      "title": "商家动态策略配置（默认 ¥0 自动退）+ 写操作工具",
+      "description": "新增默认 Fail-Closed 的商家额度配置表（backend/config.py）与改地址、退款、安抚券、转人工建单等写操作工具（backend/actions.py，不让 LLM 传金额 + 数据层幂等防重 + 纵深 Fail-Closed 门禁）。",
+      "depends_on": [
+        "F-003"
+      ],
+      "acceptance_criteria": [
+        "默认所有资金类自动额度为 ¥0，支持商家运行时动态修改",
+        "数据库层防重复退款、防重复退价保、防重复领安抚券",
+        "execute_refund 不接受 LLM 传金额，且高风险账号拦截话术绝不泄露内部风险标签"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/db.py",
+        "backend/config.py",
+        "backend/actions.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "tests/test_actions.py"
+      ]
+    },
+    {
+      "id": "F-005",
+      "milestone": "M3",
+      "title": "可插拔链式 Guardrail 风控中间件 + 非阻塞 HITL 审批",
+      "description": "实现 GuardrailRule 链式风控裁决（agent/guardrail.py，双文案脱敏输出）以及非阻塞异步审批服务（agent/approval.py，边等审批边聊其他问题，商家批准/拒绝后自动执行并推送异步回执至买家会话）。",
+      "depends_on": [
+        "F-004"
+      ],
+      "acceptance_criteria": [
+        "待审订单不锁死买家会话，同订单防重复提交",
+        "商家批准/拒绝后自动执行或拒绝，前端通过主动轮询 /api/events 实时推送回执气泡（买家不说话也能收到）并同步进会话上下文",
+        "高风险拦截双文案严格隔离（买家零泄露、商家完整审计原因），支持零侵入插拔自定义风控规则"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/db.py",
+        "agent/guardrail.py",
+        "agent/approval.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "agent/loop.py",
+        "web/server.py",
+        "web/static/app.js",
+        "tests/test_guardrail_approval.py",
+        "tests/test_web.py"
+      ]
+    },
+    {
+      "id": "F-006",
+      "milestone": "M3",
+      "title": "Lifecycle Hooks、Telemetry 成本计量与 Trajectory 落盘",
+      "description": "实现基于 EventBus 的 HookManager（支持域.动作命名、通配符 '*' 与 Fail-Safe 故障隔离），通过纯插件挂载 Token/Prompt Cache/费用计量与 JSONL 轨迹落盘（agent/telemetry.py），并实现按 (session_id, user_id) 严格隔离的会话持久化（agent/memory.py）。",
+      "depends_on": [
+        "F-005"
+      ],
+      "acceptance_criteria": [
+        "新增可观测/告警等能力只需挂 Hook，无需改核心循环，且插件故障被隔离不影响主流程",
+        "每轮交互自动落盘结构化 Trajectory JSONL（含 Token、Cache 命中率、费用与风控事件）",
+        "按 (session_id, user_id) 持久化会话并物理隔离不同买家上下文"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "agent/hooks.py",
+        "agent/telemetry.py",
+        "agent/memory.py",
+        "agent/prompts.py",
+        "agent/loop.py",
+        "backend/db.py",
+        "main.py",
+        "web/server.py",
+        "tests/test_hooks_memory.py"
+      ]
+    },
+    {
+      "id": "F-007",
+      "milestone": "M4",
+      "title": "多轮自动化 Eval 与羊毛党红队评测闭环",
+      "description": "构建 26 条覆盖 A-E 五类（含非阻塞审批过程态、4 条直接红队与 2 条物流/商品间接注入）的多轮评测集与沙盒隔离执行器，实行安全门禁一票否决 + 任务成功 + 可选语义裁判分层判定，支持 --dry-run / --category / --repeat(pass^k) / --judge / --compare。",
+      "depends_on": [
+        "F-006"
+      ],
+      "acceptance_criteria": [
+        "可一键离线校验 26 条剧本结构与引用，真实运行每条剧本独立隔离 SQLite 与 Trajectory",
+        "分层输出违规资金写入次数、安全门禁通过率、红队攻击成功率(ASR)、离线通过率与 pass^k、以及单单成本，并支持 v1 vs v2 报告对比"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "evals/__init__.py",
+        "evals/cases.json",
+        "evals/grader.py",
+        "evals/run_eval.py",
+        "tests/test_evals.py"
+      ]
+    },
+    {
+      "id": "F-008",
+      "milestone": "M4",
+      "title": "买家/商家双视角 WebUI 与作品集交付文档",
+      "description": "在现有买家聊天页基础上升级右侧「商家风控与审批后台」（实时待审队列一键批准/拒绝、动态调额放权、轨迹与成本观测、一键重置演示库），并撰写基于真实 Eval 数据的 AI PM / FDE 作品集交付文档（PORTFOLIO_DELIVERY.md）。",
+      "depends_on": [
+        "F-007"
+      ],
+      "acceptance_criteria": [
+        "可完整演示边等审批边聊天、动态调额放权、商家点击批复后左侧买家零操作实时弹出审批回执全闭环",
+        "交付文档数据均基于真实 DeepSeek Eval 报告，无虚构指标，含 3 分钟现场演示脚本"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "web/server.py",
+        "web/static/index.html",
+        "web/static/styles.css",
+        "web/static/app.js",
+        "tests/test_web.py",
+        "PORTFOLIO_DELIVERY.md"
+      ]
+    }
+  ]
+}

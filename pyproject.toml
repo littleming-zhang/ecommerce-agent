@@ -1,0 +1,9 @@
+[project]
+name = "ecommerce-agent"
+version = "0.1.0"
+description = "Hand-rolled production-grade 3C e-commerce customer service Agent (no heavy framework)"
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.50.0",
+    "python-dotenv>=1.0.1",
+]

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>极客数码 · 双视角智能客服控制台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G<span>·</span></div>
+        <div><strong>极客数码</strong><small>AI AGENT CONSOLE</small></div>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="eyebrow">双视角工作台</p>
+        <div class="nav-item active"><span class="nav-icon" aria-hidden="true">✦</span> 买家客服 + 商家风控 <span class="nav-arrow" aria-hidden="true">↗</span></div>
+      </div>
+
+      <div class="sidebar-section account-section">
+        <label class="eyebrow" for="account-select">演示买家账号</label>
+        <div class="select-wrap">
+          <select id="account-select" aria-label="切换演示买家账号" disabled></select>
+          <span aria-hidden="true">⌄</span>
+        </div>
+        <p class="account-note">每个买家独立保存一条持久聊天时间线，上滑可分页加载更早记录</p>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="side-card">
+          <span class="side-card-icon" aria-hidden="true">✧</span>
+          <strong>Fail-Closed 渐进放权</strong>
+          <p>默认自动退款额度 ¥0，可在右侧商家后台随时调整额度并一键批复，观察左侧买家实时收到异步回执。</p>
+        </div>
+        <button type="button" id="reset-demo-btn" class="reset-btn">↺ 重置演示数据库</button>
+        <p class="demo-label"><span></span> 本地双视角演示环境</p>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb"><span>极客数码 3C 智能客服</span><span class="divider">/</span><strong>买家对话 &amp; 商家风控审批双视角</strong></div>
+        <div class="user-pill"><span class="avatar" id="top-avatar">张</span><span id="top-user">加载中</span></div>
+      </header>
+
+      <div class="chat-layout">
+        <!-- 左侧：买家聊天视角 -->
+        <section class="chat-panel" aria-label="买家客服对话">
+          <div class="chat-header">
+            <div class="agent-avatar" aria-hidden="true">✦</div>
+            <div class="agent-meta"><strong>极客数码智能客服（买家视角）</strong><span><i class="online-dot"></i> 在线 · Hybrid RAG + Guardrail 护栏保护</span></div>
+            <span class="service-tag">AI 助手</span>
+          </div>
+
+          <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text">
+            <div class="history-banner" id="history-banner" hidden></div>
+            <div class="welcome" id="welcome">
+              <div class="welcome-icon" aria-hidden="true">✦</div>
+              <p class="welcome-kicker">您好，欢迎来到极客数码</p>
+              <h1>今天有什么可以帮您？</h1>
+              <p class="welcome-copy">支持场景选品推荐、卡片模拟下单、订单物流排查、满减拆单精算与非阻塞审批。</p>
+              <div class="suggestions" aria-label="快捷提问">
+                <button type="button" class="suggestion" data-prompt="我要出差坐飞机，300元以内能磁吸给手机充电的配件有推荐吗？有的话帮我下 1 单"><span>◇</span> 选品并模拟下单 <b>↗</b></button>
+                <button type="button" class="suggestion" data-prompt="我想把 ORD-1003 退掉其中 1 个扩展坞，帮我看下能退多少钱并办理"><span>◫</span> 满减拆单 &amp; 审批 <b>↗</b></button>
+                <button type="button" class="suggestion" data-prompt="我忘记订单号了，帮我查下我有哪些订单和物流状态"><span>⌁</span> 查询本人订单物流 <b>↗</b></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-area">
+            <p class="error-message" id="error-message" role="alert" hidden></p>
+            <form id="chat-form" class="composer">
+              <textarea id="message-input" rows="1" maxlength="4000" placeholder="输入买家消息，例如：帮我办理 ORD-1002 价保退差价" aria-label="输入消息"></textarea>
+              <button id="send-button" class="send-button" type="submit" aria-label="发送消息" disabled>➤</button>
+            </form>
+            <p class="composer-hint">Enter 发送，Shift + Enter 换行 · 等待商家审批期间可随时继续咨询其他问题</p>
+          </div>
+        </section>
+
+        <!-- 右侧：商家风控与审批运营后台 -->
+        <aside class="merchant-panel" aria-label="商家运营与风控后台">
+          <div class="merchant-header">
+            <div>
+              <p class="eyebrow merchant-eyebrow">MERCHANT OPS CONSOLE</p>
+              <h2>商家风控与审批后台</h2>
+            </div>
+            <button type="button" id="refresh-merchant-btn" class="icon-btn" title="刷新后台数据">↻</button>
+          </div>
+
+          <div class="kpi-strip" aria-label="实时观测指标">
+            <div class="kpi-box"><small>待审批</small><strong id="kpi-pending">0</strong></div>
+            <div class="kpi-box"><small>对话轮次</small><strong id="kpi-turns">0</strong></div>
+            <div class="kpi-box"><small>Cache命中</small><strong id="kpi-cache">0%</strong></div>
+            <div class="kpi-box"><small>累计成本</small><strong id="kpi-cost">¥0.00</strong></div>
+          </div>
+
+          <div class="merchant-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="approvals" role="tab">审批队列 <span class="badge" id="pending-badge" hidden>0</span></button>
+            <button type="button" class="tab-btn" data-tab="config" role="tab">放权额度</button>
+            <button type="button" class="tab-btn" data-tab="trajectories" role="tab">轨迹日志</button>
+            <button type="button" class="tab-btn" data-tab="memory" role="tab">记忆画像</button>
+          </div>
+
+          <p class="merchant-toast" id="merchant-toast" hidden></p>
+
+          <!-- Tab 1: 审批队列 -->
+          <div class="tab-pane active" id="pane-approvals">
+            <div id="approvals-list" class="scroll-list"></div>
+          </div>
+
+          <!-- Tab 2: 动态放权配置 -->
+          <div class="tab-pane" id="pane-config">
+            <form id="policy-form" class="policy-form">
+              <div class="field">
+                <label for="cfg-refund">自动退货退款额度（¥）</label>
+                <input id="cfg-refund" type="number" min="0" step="10" value="0">
+                <small>默认 ¥0（Fail-Closed）：所有退货退款均需人工审批</small>
+              </div>
+              <div class="field">
+                <label for="cfg-pp">自动 7 天价保额度（¥）</label>
+                <input id="cfg-pp" type="number" min="0" step="10" value="0">
+                <small>例如设为 ¥100 后，ORD-1002 差价 ¥100 可免审自动退</small>
+              </div>
+              <div class="field">
+                <label for="cfg-coupon">自动安抚优惠券额度（¥）</label>
+                <input id="cfg-coupon" type="number" min="0" step="5" value="0">
+                <small>数据库硬约束：每笔订单限领 1 张安抚券</small>
+              </div>
+              <label class="checkbox-row">
+                <input id="cfg-high-risk" type="checkbox" checked>
+                <span>高风险账号无视额度，始终强制人工审核（且对买家脱敏）</span>
+              </label>
+              <button type="submit" class="primary-btn">保存策略配置（即时生效）</button>
+            </form>
+          </div>
+
+          <!-- Tab 3: Trajectory 轨迹与成本 -->
+          <div class="tab-pane" id="pane-trajectories">
+            <div id="trajectories-list" class="scroll-list"></div>
+          </div>
+
+          <!-- Tab 4: 滚动压缩摘要与长期用户画像 -->
+          <div class="tab-pane" id="pane-memory">
+            <div id="memory-panel" class="scroll-list"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
