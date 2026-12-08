@@ -10,6 +10,7 @@ data/*.db-wal
 data/*.db-shm
 data/*.jsonl
 data/uploads/
+*.auth.accounts.txt
 
 # Python caches & virtualenvs
 __pycache__/

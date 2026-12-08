@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from agent import evolution, memory
+from agent.disclosure import public_messages, sanitize_text
 from agent.hooks import HookManager
 from agent.prompts import ConversationContext
 from backend import db
@@ -550,7 +551,7 @@ class ContextManager:
             if self.config.enable_profile_injection
             else ""
         )
-        summary_block = format_summary_block(context.summary)
+        summary_block = format_summary_block(sanitize_text(context.summary)[0])
         return f"{base}{profile_block}{summary_block}"
 
     def _run_compaction_llm(
@@ -562,8 +563,8 @@ class ContextManager:
     ) -> str:
         """纯对话滚动摘要压缩：仅输入【已有历史摘要】+【新增待归档对话】，绝不混入 user_profile。"""
         user_payload = (
-            f"【已有历史摘要】\n{existing_summary.strip() or '无'}\n\n"
-            f"【新增待归档对话】\n{_format_turns_for_compactor(archive_turns)}"
+            f"【已有历史摘要】\n{sanitize_text(existing_summary)[0] or '无'}\n\n"
+            f"【新增待归档对话】\n{_format_turns_for_compactor([public_messages(turn) for turn in archive_turns])}"
         )
         resp = client.chat.completions.create(
             model=model,
@@ -575,7 +576,7 @@ class ContextManager:
             max_tokens=500,
         )
         raw = str(resp.choices[0].message.content or "").strip()
-        cleaned = _sanitize_risk_terms(raw)
+        cleaned = sanitize_text(_sanitize_risk_terms(raw))[0]
         if len(cleaned) > self.config.max_summary_chars:
             cleaned = cleaned[: self.config.max_summary_chars - 3] + "..."
         return cleaned
@@ -603,7 +604,7 @@ class ContextManager:
                 logging.warning("读取用户画像失败（降级忽略）: %s", exc)
                 profile = None
 
-        dialogue = context.get_dialogue_messages()
+        dialogue = public_messages(context.get_dialogue_messages())
         cursor = min(max(0, int(context.compacted_before_idx or 0)), len(dialogue))
         active_dialogue = dialogue[cursor:]
         raw_turns = split_dialogue_into_turns(active_dialogue)
@@ -798,7 +799,7 @@ class ContextManager:
             "has_summary": bool(context.summary.strip()),
             "has_profile": bool(profile and (profile.get("hard_facts") or profile.get("soft_preferences"))),
         }
-        return assembled
+        return public_messages(assembled)
 
     def build_emergency_minimal_messages(
         self,
@@ -816,7 +817,7 @@ class ContextManager:
             except Exception:
                 profile = None
 
-        dialogue = context.get_dialogue_messages()
+        dialogue = public_messages(context.get_dialogue_messages())
         turns = split_dialogue_into_turns(dialogue)
         latest_turns = turns[-1:] if turns else []
         clean_latest, _ = sanitize_tool_messages(latest_turns, all_completed=False)
@@ -826,7 +827,7 @@ class ContextManager:
             fold_current_earlier_steps=True,
         )
         system_content = self._assemble_system_content(context, profile)
-        return [{"role": "system", "content": system_content}, *folded_latest]
+        return public_messages([{"role": "system", "content": system_content}, *folded_latest])
 
 
 # ---------- 4 层 JSON 防御 + 异步长期软偏好提取 Worker（挂在 turn.end） ----------
@@ -930,9 +931,9 @@ class UserProfileWorker:
     def _call_profile_llm(self, existing_prefs: list[str], utterances: list[str]) -> str:
         """第 1 层防御：优先启用原生 response_format={'type': 'json_object'}；不支持时自动降级。"""
         user_prompt = (
-            f"【已有长期偏好】\n{json.dumps(existing_prefs, ensure_ascii=False)}\n\n"
+            f"【已有长期偏好】\n{sanitize_text(json.dumps(existing_prefs, ensure_ascii=False))[0]}\n\n"
             f"【买家近期新增原话（仅用户发言）】\n"
-            + "\n".join(f"{idx}. {u}" for idx, u in enumerate(utterances, start=1))
+            + "\n".join(f"{idx}. {sanitize_text(u)[0]}" for idx, u in enumerate(utterances, start=1))
         )
         messages = [
             {"role": "system", "content": PROFILE_EXTRACTION_SYSTEM_PROMPT},

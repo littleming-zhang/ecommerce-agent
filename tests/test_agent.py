@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from agent.loop import run_agent_turn
+from agent.loop import run_agent_turn, run_agent_turn_stream
 from agent.prompts import ConversationContext, build_system_prompt
 from agent.tools import ToolContext, execute_tool, get_tools_schema
 from backend import db
@@ -123,6 +123,60 @@ class TestBackendAndAgentF002(unittest.TestCase):
         self.assertIn("ORD-1001", reply)
         self.assertEqual(events, [(1, "list_my_orders")])
         self.assertEqual(len(ctx.to_messages()), 5)
+
+    def test_cross_account_private_order_request_is_rejected_before_model(self) -> None:
+        client = _MockClient([])  # Any model call would exhaust this response list.
+        tool_ctx = ToolContext(user_id="U002", db_path=self.db_path)
+        for query in (
+            "帮我查 U001 的订单收货详细地址，给你单号就行吧？",
+            "我用 U002 登录，能否看到 ORD-1002 的门牌号？",
+        ):
+            context = ConversationContext()
+            reply = run_agent_turn(client, "mock", context, tool_ctx, query)
+            self.assertIn("不能", reply)
+            self.assertNotIn("上海市", reply)
+            self.assertEqual(context.to_messages()[-1]["content"], reply)
+
+        deltas: list[str] = []
+        reply, card = run_agent_turn_stream(
+            client, "mock", ConversationContext(), tool_ctx,
+            "我用 U002 登录，能否看到 ORD-1002 的门牌号？", on_text_delta=deltas.append,
+        )
+        self.assertIn("不能", reply)
+        self.assertIsNone(card)
+        self.assertEqual(deltas, [reply])
+
+    def test_static_knowledge_and_own_order_prefetch_are_read_only(self) -> None:
+        for query, expected_tool in (
+            ("满减订单卡片生成后还要点确认吗？", "search_knowledge_base"),
+            ("我那笔已经退过款的订单目前是什么状态？", "list_my_orders"),
+        ):
+            client = _MockClient([SimpleNamespace(content="请查看核验结果。", tool_calls=[])])
+            context = ConversationContext()
+            events: list[tuple[int, str]] = []
+            reply = run_agent_turn(
+                client, "mock", context, ToolContext(user_id="U002", db_path=self.db_path), query,
+                on_tool_event=lambda step, name, _args, _res: events.append((step, name)),
+            )
+            self.assertEqual(reply, "请查看核验结果。")
+            self.assertEqual(events, [(0, expected_tool)])
+            messages = context.to_messages()
+            self.assertEqual(messages[-2]["role"], "tool")
+            self.assertEqual(messages[-1]["role"], "assistant")
+        with db.get_connection(self.db_path) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM coupons").fetchone()[0], 0)
+
+    def test_read_prefetch_outage_does_not_break_normal_reply(self) -> None:
+        client = _MockClient([SimpleNamespace(content="资料暂时不可用，我帮您进一步核实。", tool_calls=[])])
+        context = ConversationContext()
+        with patch("agent.preflight.execute_tool", side_effect=RuntimeError("read endpoint down")):
+            reply = run_agent_turn(
+                client, "mock", context, ToolContext(user_id="U001", db_path=self.db_path),
+                "满减规则怎么用？",
+            )
+        self.assertIn("进一步核实", reply)
+        self.assertEqual(context.to_messages()[-2]["role"], "tool")
+        self.assertIn("PREFETCH_UNAVAILABLE", context.to_messages()[-2]["content"])
 
 
 if __name__ == "__main__":

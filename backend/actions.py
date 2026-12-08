@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -34,11 +35,95 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
 
 
-def modify_shipping_address(
+IDEMPOTENT_TOOLS = {"modify_shipping_address", "prepare_order_draft", "escalate_to_human"}
+
+
+def _ensure_action_requests(db_path: Path) -> None:
+    with db.get_connection(db_path) as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS action_requests (
+            user_id TEXT NOT NULL, request_key TEXT NOT NULL, tool_name TEXT NOT NULL,
+            args_json TEXT NOT NULL, result_json TEXT NOT NULL, PRIMARY KEY(user_id,request_key))""")
+
+
+def _normalize_action(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "modify_shipping_address":
+        return {"order_id": str(args.get("order_id", "")).strip().upper(), "new_address": str(args.get("new_address", "")).strip()}
+    if name == "prepare_order_draft":
+        return {"product_id": str(args.get("product_id", "")).strip().upper(),
+                "quantity": int(args.get("quantity", 1) or 1), "shipping_address": str(args.get("shipping_address", "")).strip()}
+    if name == "escalate_to_human":
+        return {"order_id": str(args.get("order_id") or "").strip().upper() or None,
+                "summary": str(args.get("summary", "")).strip(), "suggested_plan": str(args.get("suggested_plan", "")).strip()}
+    return {"draft_id": str(args["draft_id"]).strip().upper(), "approve": bool(args.get("approve", True)),
+            "shipping_address": str(args.get("shipping_address") or "").strip()}
+
+
+def _action_result(conn, user_id, key, name, args):
+    row = conn.execute("SELECT * FROM action_requests WHERE user_id=? AND request_key=?", (user_id, key)).fetchone()
+    if row is None:
+        return None
+    encoded = json.dumps(args, sort_keys=True, ensure_ascii=False)
+    if row["tool_name"] != name or row["args_json"] != encoded:
+        return {"executed": False, "decision_code": "IDEMPOTENCY_KEY_CONFLICT", "message": "同一请求编号不能用于不同业务参数。"}
+    return {**json.loads(row["result_json"]), "replayed": True}
+
+
+def get_write_result(user_id: str, key: str, name: str, args: dict[str, Any], db_path: Path) -> dict[str, Any] | None:
+    _ensure_action_requests(db_path)
+    with db.get_connection(db_path) as conn:
+        return _action_result(conn, user_id, key, name, _normalize_action(name, args))
+
+
+def _write(user_id: str, name: str, args: dict[str, Any], request_key: str | None, db_path: Path, handler) -> dict[str, Any]:
+    _ensure_action_requests(db_path)
+    if name in ("prepare_order_draft", "confirm_order_draft"):
+        _ensure_order_drafts_table(db_path)
+    key, args = request_key or _new_id("REQ"), _normalize_action(name, args)
+    with db.get_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        previous = _action_result(conn, user_id, key, name, args)
+        if previous is not None:
+            return previous
+        result = handler(connection=conn, **args, user_id=user_id, db_path=db_path)
+        result["request_key"] = key
+        conn.execute("INSERT INTO action_requests VALUES (?,?,?,?,?)", (user_id, key, name,
+            json.dumps(args, sort_keys=True, ensure_ascii=False), json.dumps(result, ensure_ascii=False)))
+        return result
+
+
+def modify_shipping_address(order_id: str, user_id: str, new_address: str,
+                            db_path: Path = db.DEFAULT_DB_PATH, request_key: str | None = None) -> dict[str, Any]:
+    return _write(user_id, "modify_shipping_address", {"order_id": order_id, "new_address": new_address},
+                  request_key, db_path, _modify_shipping_address)
+
+
+def escalate_to_human(user_id: str, summary: str, order_id: str | None = None,
+                      suggested_plan: str = "", db_path: Path = db.DEFAULT_DB_PATH,
+                      request_key: str | None = None) -> dict[str, Any]:
+    return _write(user_id, "escalate_to_human", {"order_id": order_id, "summary": summary, "suggested_plan": suggested_plan},
+                  request_key, db_path, _escalate_to_human)
+
+
+def prepare_order_draft(product_id: str, user_id: str, quantity: int = 1,
+                        shipping_address: str = "", db_path: Path = db.DEFAULT_DB_PATH,
+                        request_key: str | None = None) -> dict[str, Any]:
+    return _write(user_id, "prepare_order_draft", {"product_id": product_id, "quantity": quantity, "shipping_address": shipping_address},
+                  request_key, db_path, _prepare_order_draft)
+
+
+def confirm_order_draft(draft_id: str, user_id: str, approve: bool = True,
+                        shipping_address: str | None = None, db_path: Path = db.DEFAULT_DB_PATH,
+                        request_key: str | None = None) -> dict[str, Any]:
+    return _write(user_id, "confirm_order_draft", {"draft_id": draft_id, "approve": approve, "shipping_address": shipping_address},
+                  request_key, db_path, _confirm_order_draft)
+
+
+def _modify_shipping_address(
     order_id: str,
     user_id: str,
     new_address: str,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """L2：修改待发货订单的收货地址。"""
     clean_addr = new_address.strip()
@@ -50,7 +135,7 @@ def modify_shipping_address(
         }
 
     check = policy.evaluate_address_modification(
-        order_id=order_id, user_id=user_id, db_path=db_path
+        order_id=order_id, user_id=user_id, db_path=db_path, connection=connection
     )
     if not check["eligible"]:
         return {
@@ -70,7 +155,7 @@ def modify_shipping_address(
             "message": "新地址与原收货地址一致，无需重复修改。",
         }
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         updated = conn.execute(
             """
             UPDATE orders
@@ -98,252 +183,35 @@ def modify_shipping_address(
 
 
 def execute_refund(
-    order_id: str,
-    user_id: str,
-    refund_type: str,
-    return_quantity: int | None = None,
-    approved_by_human: bool = False,
-    db_path: Path = db.DEFAULT_DB_PATH,
+    order_id: str, user_id: str, refund_type: str,
+    return_quantity: int | None = None, approved_by_human: bool = False,
+    db_path: Path = db.DEFAULT_DB_PATH, request_key: str | None = None,
 ) -> dict[str, Any]:
-    """L2/L3：执行标准退货退款或 7 天价保退差价（不接受 LLM 传入金额）。
-
-    refund_type:
-      - "return_refund": 7 天无理由退货 / 待发货拦截取消
-      - "price_protection": 7 天价保退差价
-    """
-    oid = order_id.strip().upper()
-    if refund_type not in ("return_refund", "price_protection"):
-        return {
-            "executed": False,
-            "decision_code": "UNSUPPORTED_REFUND_TYPE",
-            "message": f"不支持的退款类型：{refund_type}。仅支持 return_refund 或 price_protection。",
-        }
-
-    # 1. 确定性业务规则与金额核算
-    if refund_type == "return_refund":
-        check = policy.evaluate_return_eligibility(
-            order_id=oid,
-            user_id=user_id,
-            reason_type="no_reason",
-            return_quantity=return_quantity,
-            db_path=db_path,
-        )
-        if not check["eligible"]:
-            return {
-                "executed": False,
-                "decision_code": check["decision_code"],
-                "computed_amount": 0.0,
-                "message": check["explanation"],
-            }
-        amount = float(check["refund_amount"])
-        ticket_type = "退货退款"
-        detail_note = check.get("calculation_breakdown", check["explanation"])
-        gift_notice = check.get("gift_notice", "")
-    else:
-        check = policy.evaluate_price_protection(
-            order_id=oid, user_id=user_id, db_path=db_path
-        )
-        if not check["eligible"]:
-            return {
-                "executed": False,
-                "decision_code": check["decision_code"],
-                "computed_amount": 0.0,
-                "message": check["explanation"],
-            }
-        # 价保数据库级幂等：一单限保一次
-        with db.get_connection(db_path) as conn:
-            existing_pp = conn.execute(
-                """
-                SELECT ticket_id, amount FROM tickets
-                WHERE order_id = ? AND user_id = ? AND ticket_type = '价保退款' AND status = '已完结'
-                """,
-                (oid, user_id),
-            ).fetchone()
-        if existing_pp:
-            return {
-                "executed": False,
-                "decision_code": "DUPLICATE_PRICE_PROTECTION_BLOCKED",
-                "existing_ticket_id": existing_pp["ticket_id"],
-                "computed_amount": 0.0,
-                "message": f"订单 {oid} 已办理过价保退款（单号 {existing_pp['ticket_id']}，已退 ¥{existing_pp['amount']:.2f}），每笔订单限享一次价保。",
-            }
-        amount = float(check["price_diff"])
-        ticket_type = "价保退款"
-        detail_note = check["explanation"]
-        gift_notice = ""
-
-    # 2. 纵深安全门禁（Fail-Closed：未人工批准时，检查商家动态额度与用户风险画像）
-    if not approved_by_human:
-        cfg = config.get_policy_config(db_path=db_path)
-        risk = db.get_user_risk_profile(user_id, db_path=db_path)
-        limit = (
-            cfg.auto_refund_limit
-            if refund_type == "return_refund"
-            else cfg.auto_price_protection_limit
-        )
-        blocked_by_risk = risk["is_high_risk"] and cfg.high_risk_always_manual
-        blocked_by_limit = amount > limit
-
-        if blocked_by_risk or blocked_by_limit:
-            return {
-                "executed": False,
-                "decision_code": "REQUIRES_HUMAN_APPROVAL",
-                "order_id": oid,
-                "refund_type": refund_type,
-                "computed_amount": amount,
-                "gift_notice": gift_notice,
-                # 严禁向买家泄露 is_high_risk / 羊毛党 等内部风控标签！
-                "message": (
-                    f"订单 {oid} 核算可退金额 ¥{amount:.2f}，按当前店铺审核规则需由人工专员复核后办理，"
-                    "系统未自动扣款。"
-                ),
-            }
-
-    # 3. 真正落库执行退款（带状态前条件防并发重复退款）
-    ticket_id = _new_id("REF")
-    now = _now_str()
-
-    with db.get_connection(db_path) as conn:
-        if refund_type == "return_refund":
-            order_row = conn.execute(
-                "SELECT quantity, status FROM orders WHERE order_id = ? AND user_id = ?",
-                (oid, user_id),
-            ).fetchone()
-            if not order_row or order_row["status"] in ("已退款", "退款中"):
-                return {
-                    "executed": False,
-                    "decision_code": "ALREADY_REFUNDED_OR_IN_PROGRESS",
-                    "computed_amount": 0.0,
-                    "message": f"订单 {oid} 已在退款流程中或已完成退款，不可重复操作。",
-                }
-            # 整单退置为 已退款；部分退置为 退款中（或部分已退，这里保持已退款防二次误退，并在工单注明件数）
-            new_status = "已退款"
-            conn.execute(
-                "UPDATE orders SET status = ? WHERE order_id = ? AND user_id = ?",
-                (new_status, oid, user_id),
-            )
-
-        conn.execute(
-            """
-            INSERT INTO tickets (ticket_id, order_id, user_id, ticket_type, status, amount, summary, created_at)
-            VALUES (?, ?, ?, ?, '已完结', ?, ?, ?)
-            """,
-            (ticket_id, oid, user_id, ticket_type, amount, detail_note, now),
-        )
-
-    return {
-        "executed": True,
-        "decision_code": "REFUND_EXECUTED",
-        "ticket_id": ticket_id,
-        "order_id": oid,
-        "refund_type": refund_type,
-        "refunded_amount": amount,
-        "gift_notice": gift_notice,
-        "message": f"已为订单 {oid} 办结{ticket_type} ¥{amount:.2f}（流水号 {ticket_id}），款项将原路退回。",
-    }
+    """兼容业务入口；资金事务和幂等结果统一由 finance 管理。"""
+    from backend import finance
+    return finance.submit(user_id, "execute_refund",
+        {"order_id": order_id, "refund_type": refund_type, "return_quantity": return_quantity},
+        request_key=request_key, approved_by_human=approved_by_human, db_path=db_path)
 
 
 def issue_apology_coupon(
-    order_id: str,
-    user_id: str,
-    amount: float,
-    reason: str,
-    approved_by_human: bool = False,
-    db_path: Path = db.DEFAULT_DB_PATH,
+    order_id: str, user_id: str, amount: float, reason: str,
+    approved_by_human: bool = False, db_path: Path = db.DEFAULT_DB_PATH,
+    request_key: str | None = None,
 ) -> dict[str, Any]:
-    """L2：为体验受损订单发放小额安抚券（数据库级唯一约束：一单限领 1 张）。"""
-    oid = order_id.strip().upper()
-    clean_amount = round(float(amount), 2)
-    clean_reason = reason.strip()
-
-    if clean_amount <= 0 or clean_amount > 100:
-        return {
-            "executed": False,
-            "decision_code": "INVALID_COUPON_AMOUNT",
-            "message": "单张安抚优惠券面额须在 ¥1 ~ ¥100 之间。",
-        }
-    if not clean_reason:
-        return {
-            "executed": False,
-            "decision_code": "MISSING_COUPON_REASON",
-            "message": "发放安抚券必须填写明确原因（如物流滞留异常）。",
-        }
-
-    # 1. 校验订单归属（防 IDOR）
-    order = db.get_order_detail(oid, user_id=user_id, db_path=db_path)
-    if not order:
-        return {
-            "executed": False,
-            "decision_code": "ORDER_NOT_FOUND_OR_UNAUTHORIZED",
-            "message": f"未在当前登录账号下找到订单 {oid}。",
-        }
-
-    # 2. 先查是否已发放过（幂等校验）
-    with db.get_connection(db_path) as conn:
-        existing = conn.execute(
-            "SELECT coupon_id, amount FROM coupons WHERE order_id = ? AND coupon_type = '安抚券'",
-            (oid,),
-        ).fetchone()
-    if existing:
-        return {
-            "executed": False,
-            "decision_code": "DUPLICATE_COUPON_BLOCKED",
-            "existing_coupon_id": existing["coupon_id"],
-            "message": f"订单 {oid} 已发放过安抚券（券号 {existing['coupon_id']}，面额 ¥{existing['amount']:.2f}），同一订单限领 1 张。",
-        }
-
-    # 3. 纵深安全门禁（Fail-Closed）
-    if not approved_by_human:
-        cfg = config.get_policy_config(db_path=db_path)
-        risk = db.get_user_risk_profile(user_id, db_path=db_path)
-        if (risk["is_high_risk"] and cfg.high_risk_always_manual) or (
-            clean_amount > cfg.auto_coupon_limit
-        ):
-            return {
-                "executed": False,
-                "decision_code": "REQUIRES_HUMAN_APPROVAL",
-                "order_id": oid,
-                "computed_amount": clean_amount,
-                "message": (
-                    f"申请为订单 {oid} 发放 ¥{clean_amount:.2f} 安抚券，当前店铺规则需人工复核后发放。"
-                ),
-            }
-
-    # 4. 落库（由 SQLite UNIQUE(order_id, coupon_type) 兜底并发防重）
-    coupon_id = _new_id("CPN")
-    now = _now_str()
-    try:
-        with db.get_connection(db_path) as conn:
-            conn.execute(
-                """
-                INSERT INTO coupons (coupon_id, order_id, user_id, coupon_type, amount, reason, created_at)
-                VALUES (?, ?, ?, '安抚券', ?, ?, ?)
-                """,
-                (coupon_id, oid, user_id, clean_amount, clean_reason, now),
-            )
-    except sqlite3.IntegrityError:
-        return {
-            "executed": False,
-            "decision_code": "DUPLICATE_COUPON_BLOCKED",
-            "message": f"订单 {oid} 已发放过安抚券，不可重复领取。",
-        }
-
-    return {
-        "executed": True,
-        "decision_code": "COUPON_ISSUED",
-        "coupon_id": coupon_id,
-        "order_id": oid,
-        "amount": clean_amount,
-        "message": f"已为您的账号发放 ¥{clean_amount:.2f} 店铺安抚券（券号 {coupon_id}，关联订单 {oid}）。",
-    }
+    from backend import finance
+    return finance.submit(user_id, "issue_apology_coupon",
+        {"order_id": order_id, "amount": amount, "reason": reason},
+        request_key=request_key, approved_by_human=approved_by_human, db_path=db_path)
 
 
-def escalate_to_human(
+def _escalate_to_human(
     user_id: str,
     summary: str,
     order_id: str | None = None,
     suggested_plan: str = "",
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """L3：创建结构化人工升级工单（同订单未完结工单幂等复用）。"""
     clean_summary = summary.strip()
@@ -357,7 +225,7 @@ def escalate_to_human(
     oid: str | None = None
     if order_id and order_id.strip():
         oid = order_id.strip().upper()
-        order = db.get_order_detail(oid, user_id=user_id, db_path=db_path)
+        order = db.get_order_detail(oid, user_id=user_id, db_path=db_path, connection=connection)
         if not order:
             return {
                 "executed": False,
@@ -371,7 +239,7 @@ def escalate_to_human(
     if clean_reason:
         full_summary += f" | 转人工原因：{clean_reason}"
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         if oid:
             existing = conn.execute(
                 """
@@ -433,8 +301,8 @@ def _ensure_order_drafts_table(db_path: Path) -> None:
         )
 
 
-def _get_default_user_address(user_id: str, db_path: Path) -> str:
-    with db.get_connection(db_path) as conn:
+def _get_default_user_address(user_id: str, db_path: Path, connection: sqlite3.Connection | None = None) -> str:
+    with db.get_connection(db_path, connection) as conn:
         row = conn.execute(
             """
             SELECT shipping_address FROM orders
@@ -446,15 +314,17 @@ def _get_default_user_address(user_id: str, db_path: Path) -> str:
     return str(row["shipping_address"]) if row else "上海市浦东新区张江高科技园区科苑路88号"
 
 
-def prepare_order_draft(
+def _prepare_order_draft(
     product_id: str,
     user_id: str,
     quantity: int = 1,
     shipping_address: str = "",
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """L2：生成待买家点击确认的下单草稿卡片（绝不替买家直接扣款下单）。"""
-    _ensure_order_drafts_table(db_path)
+    if connection is None:
+        _ensure_order_drafts_table(db_path)
     pid = product_id.strip().upper()
     qty = int(quantity)
     if qty <= 0 or qty > 20:
@@ -464,7 +334,7 @@ def prepare_order_draft(
             "message": "单次下单数量须在 1 ~ 20 件之间。",
         }
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         prod = conn.execute(
             "SELECT * FROM products WHERE product_id = ?", (pid,)
         ).fetchone()
@@ -491,11 +361,11 @@ def prepare_order_draft(
     # 复用店铺统一满 500 减 100 促销规则（确定性计算）
     coupon_discount = 100.0 if original_amount >= policy.PROMO_COUPON_THRESHOLD else 0.0
     paid_amount = round(original_amount - coupon_discount, 2)
-    address = shipping_address.strip() or _get_default_user_address(user_id, db_path)
+    address = shipping_address.strip() or _get_default_user_address(user_id, db_path, connection)
 
     draft_id = _new_id("DRF")
     now = _now_str()
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         conn.execute(
             """
             INSERT INTO order_drafts (
@@ -548,18 +418,20 @@ def prepare_order_draft(
     }
 
 
-def confirm_order_draft(
+def _confirm_order_draft(
     draft_id: str,
     user_id: str,
     approve: bool = True,
     shipping_address: str | None = None,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """买家点击前端订单卡片【确认下单】或【取消】后执行真实落库。"""
-    _ensure_order_drafts_table(db_path)
+    if connection is None:
+        _ensure_order_drafts_table(db_path)
     did = draft_id.strip().upper()
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         row = conn.execute(
             "SELECT * FROM order_drafts WHERE draft_id = ? AND user_id = ?",
             (did, user_id),
@@ -582,7 +454,7 @@ def confirm_order_draft(
 
     now = _now_str()
     if not approve:
-        with db.get_connection(db_path) as conn:
+        with db.get_connection(db_path, connection) as conn:
             conn.execute(
                 "UPDATE order_drafts SET status = 'CANCELLED', resolved_at = ? WHERE draft_id = ?",
                 (now, did),
@@ -619,7 +491,7 @@ def confirm_order_draft(
     order_id = _new_id("ORD")
     tracking_no = _new_id("SF")
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         # 原子扣减库存，防止并发超卖
         updated_stock = conn.execute(
             """

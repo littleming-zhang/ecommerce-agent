@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import copy
+import uuid
+
 import sys
 
 from agent import memory
@@ -11,6 +14,7 @@ from agent.loop import run_agent_turn
 from agent.prompts import ConversationContext, build_system_prompt
 from agent.telemetry import TrajectoryRecorder
 from agent.tools import ToolContext
+from agent.checkpoint import CheckpointStore
 from backend import db
 
 CLI_SESSION_ID = "cli-local"
@@ -55,6 +59,23 @@ def _load_or_create_session(user_id: str) -> tuple[ConversationContext, ToolCont
     return ctx, tool_ctx, user
 
 
+def _resume_pending(client, model, context, tool_ctx, hooks):
+    store = CheckpointStore(tool_ctx.db_path)
+    for run in store.pending(user_id=tool_ctx.user_id, session_id=tool_ctx.session_id):
+        restored = copy.deepcopy(context)
+        try:
+            reply = run_agent_turn(client, model, restored, tool_ctx, run["user_input"],
+                run_id=run["run_id"], resume=True, checkpoint_store=store,
+                hooks=hooks, on_tool_event=_print_tool_event)
+            memory.publish_run(run["run_id"], tool_ctx.user_id, tool_ctx.session_id, restored, tool_ctx.db_path)
+            context = restored
+            print(f"\n[已恢复上一轮请求] 客服 > {reply}\n")
+        except Exception as exc:
+            print(f"[任务保留待恢复] {exc}；可稍后输入 /resume。")
+            break
+    return context
+
+
 def main() -> None:
     db.init_db()
 
@@ -69,9 +90,10 @@ def main() -> None:
 
     user_id = _pick_user()
     context, tool_ctx, user = _load_or_create_session(user_id)
+    context = _resume_pending(client, model, context, tool_ctx, hooks)
 
     print(f"\n极客数码智能客服已启动（当前买家：{user_id} {user['name']} / {user['tier']}）")
-    print("命令：/switch 切换买家 | /clear 清空当前会话 | /reset 重置演示数据库 | exit 退出\n")
+    print("命令：/switch 切换买家 | /resume 恢复中断请求 | /clear 清空当前会话 | /reset 重置演示数据库 | exit 退出\n")
 
     while True:
         try:
@@ -88,7 +110,11 @@ def main() -> None:
         if user_input == "/switch":
             user_id = _pick_user()
             context, tool_ctx, user = _load_or_create_session(user_id)
+            context = _resume_pending(client, model, context, tool_ctx, hooks)
             print(f"\n已切换买家：{user_id} {user['name']} ({user['tier']})\n")
+            continue
+        if user_input == "/resume":
+            context = _resume_pending(client, model, context, tool_ctx, hooks)
             continue
         if user_input == "/clear":
             memory.clear_session(CLI_SESSION_ID, user_id)
@@ -101,16 +127,20 @@ def main() -> None:
             print("\n演示数据库已重置，会话已刷新。\n")
             continue
 
+        run_id = uuid.uuid4().hex
+        next_context = copy.deepcopy(context)
         reply = run_agent_turn(
             client=client,
             model=model,
-            context=context,
+            context=next_context,
             tool_ctx=tool_ctx,
             user_input=user_input,
             on_tool_event=_print_tool_event,
             hooks=hooks,
+            run_id=run_id,
         )
-        memory.save_session(CLI_SESSION_ID, user_id, context)
+        memory.publish_run(run_id, user_id, CLI_SESSION_ID, next_context)
+        context = next_context
 
         print(f"\n客服 > {reply}\n")
         rec = recorder.last_record

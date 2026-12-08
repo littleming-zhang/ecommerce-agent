@@ -120,7 +120,7 @@ class TestContextEngineering(unittest.TestCase):
     def test_stage1_prunes_old_tool_json_beyond_k2_while_keeping_protocol_valid(self) -> None:
         """验证 Stage 1：最近 K=2 轮历史工具原 JSON 保留，更早轮次折叠为 1 行占位符且不破坏 tool_call_id。"""
         ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
-        big_data = {"ok": True, "guardrail_action": "ALLOW", "data": {"order_id": "ORD-1003", "note": "A" * 600}}
+        big_data = {"ok": True, "guardrail_action": "ALLOW", "data": {"order_id": "ORD-1003", "message": "A" * 600}}
         _append_completed_tool_turn(ctx, "第1轮问订单", "call_t1", "get_order_detail", big_data, "第1轮答复")
         _append_completed_tool_turn(ctx, "第2轮问价保", "call_t2", "check_price_protection", big_data, "第2轮答复")
         _append_completed_tool_turn(ctx, "第3轮问退货", "call_t3", "check_return_eligibility", big_data, "第3轮答复")
@@ -295,10 +295,10 @@ class TestContextEngineering(unittest.TestCase):
         ctx.add_user_message("帮我对比全部订单详情")
         tc1 = SimpleNamespace(id="call_s1", function=SimpleNamespace(name="list_my_orders", arguments="{}"))
         ctx.add_assistant_message(SimpleNamespace(content="", tool_calls=[tc1]))
-        ctx.add_tool_result("call_s1", {"ok": True, "data": {"huge": "订单一详情" * 200}})
+        ctx.add_tool_result("call_s1", {"ok": True, "data": {"message": "订单一详情" * 200}})
         tc2 = SimpleNamespace(id="call_s2", function=SimpleNamespace(name="get_order_detail", arguments='{"order_id":"ORD-1002"}'))
         ctx.add_assistant_message(SimpleNamespace(content="", tool_calls=[tc2]))
-        ctx.add_tool_result("call_s2", {"ok": True, "data": {"latest": "最新一步关键详情", "order_id": "ORD-1002"}})
+        ctx.add_tool_result("call_s2", {"ok": True, "data": {"message": "最新一步关键详情", "order_id": "ORD-1002"}})
 
         hooks = HookManager()
         emergency_events: list[dict[str, Any]] = []

@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -84,7 +86,29 @@ class FinancialEligibilityAndAmountRule:
 
             if refund_type == "return_refund":
                 raw_qty = gctx.args.get("return_quantity")
-                qty = int(raw_qty) if raw_qty is not None else None
+                qty: int | None = None
+                if raw_qty is not None and raw_qty != "":
+                    if isinstance(raw_qty, bool):
+                        return GuardrailDecision(
+                            action="DENY",
+                            rule_code="INVALID_RETURN_QUANTITY",
+                            user_safe_message="退货件数必须是正整数，请核对后重试。",
+                            audit_reason=f"非法退货件数参数（布尔值）：{raw_qty!r}",
+                            order_id=oid,
+                        )
+                    try:
+                        parsed_float = float(raw_qty)
+                        if not math.isfinite(parsed_float) or parsed_float != int(parsed_float) or int(parsed_float) <= 0:
+                            raise ValueError("must be positive integer")
+                        qty = int(parsed_float)
+                    except (TypeError, ValueError):
+                        return GuardrailDecision(
+                            action="DENY",
+                            rule_code="INVALID_RETURN_QUANTITY",
+                            user_safe_message="退货件数必须是正整数，请核对后重试。",
+                            audit_reason=f"非法退货件数参数：{raw_qty!r}",
+                            order_id=oid,
+                        )
                 check = policy.evaluate_return_eligibility(
                     order_id=oid,
                     user_id=gctx.user_id,
@@ -149,7 +173,7 @@ class FinancialEligibilityAndAmountRule:
             amount = 0.0
         reason = str(gctx.args.get("reason", "")).strip()
 
-        if amount <= 0 or amount > 100:
+        if not math.isfinite(amount) or amount <= 0 or amount > 100:
             return GuardrailDecision(
                 action="DENY",
                 rule_code="INVALID_COUPON_AMOUNT",

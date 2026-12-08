@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 from agent import handoff, vision
 from backend import db
+from auth_helpers import make_auth_service, TEST_PASSWORD
 from web.server import ChatService, create_server
 
 # 最小合法 PNG / JPEG / WebP 二进制头（>=16 字节）
@@ -185,10 +186,12 @@ class VisionWebIntegrationTests(unittest.TestCase):
             vision_client=self.vision_client,
             vision_model="qwen-vl-plus",
         )
-        self.server = create_server(self.service, host="127.0.0.1", port=0)
+        self.server = create_server(self.service, host="127.0.0.1", port=0, auth_service=make_auth_service(self.db_path))
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+        _, login, self.cookie = self._post('/api/auth/login', {'username': 'U001', 'password': TEST_PASSWORD})
+        self.csrf = login['csrf_token']
 
     def tearDown(self) -> None:
         self.server.shutdown()
@@ -198,6 +201,9 @@ class VisionWebIntegrationTests(unittest.TestCase):
 
     def _post(self, path: str, body: dict, cookie: str = "") -> tuple[int, dict, str]:
         headers = {"Content-Type": "application/json"}
+        if path != '/api/auth/login':
+            cookie = cookie or self.cookie
+            headers['X-CSRF-Token'] = self.csrf
         if cookie:
             headers["Cookie"] = cookie
         req = Request(
@@ -212,7 +218,7 @@ class VisionWebIntegrationTests(unittest.TestCase):
             return resp.status, json.loads(resp.read().decode("utf-8")), cookie_val
 
     def _get(self, path: str, cookie: str = "") -> tuple[int, bytes, str]:
-        headers = {"Cookie": cookie} if cookie else {}
+        headers = {"Cookie": cookie or self.cookie}
         req = Request(f"http://127.0.0.1:{self.port}{path}", headers=headers, method="GET")
         with urlopen(req) as resp:
             return resp.status, resp.read(), resp.headers.get("Content-Type", "")
@@ -248,7 +254,8 @@ class VisionWebIntegrationTests(unittest.TestCase):
         self.assertEqual(img_bytes, VALID_PNG_BYTES)
 
         # 验证商家后台能看到该上传凭证
-        _, merch_bytes, _ = self._get("/api/merchant/state", cookie=cookie)
+        _, _, merchant_cookie = self._post('/api/auth/login', {'username': 'merchant', 'password': TEST_PASSWORD})
+        _, merch_bytes, _ = self._get("/api/merchant/state", cookie=merchant_cookie)
         merch = json.loads(merch_bytes.decode("utf-8"))
         self.assertEqual(len(merch["evidence_uploads"]), 1)
         self.assertEqual(merch["evidence_uploads"][0]["evidence_id"], res["evidence"]["evidence_id"])

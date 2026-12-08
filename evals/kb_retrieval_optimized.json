@@ -1,0 +1,199 @@
+{
+  "dataset": "evals/kb_groundtruth.json",
+  "dataset_review_status": "pending_business_owner_review",
+  "single_count": 94,
+  "multihop_count": 8,
+  "unanswerable_count": 8,
+  "single_recall_at_1": 0.5745,
+  "single_recall_at_3": 0.883,
+  "single_recall_at_5": 0.9362,
+  "single_mrr_at_5": 0.7232,
+  "multihop_all_evidence_at_6": 1.0,
+  "category_recall_at_3": {
+    "logistics": {
+      "total": 9,
+      "hit_at_3": 7,
+      "rate": 0.7778
+    },
+    "manual": {
+      "total": 23,
+      "hit_at_3": 23,
+      "rate": 1.0
+    },
+    "promotion": {
+      "total": 15,
+      "hit_at_3": 12,
+      "rate": 0.8
+    },
+    "sop": {
+      "total": 31,
+      "hit_at_3": 25,
+      "rate": 0.8065
+    },
+    "troubleshooting": {
+      "total": 16,
+      "hit_at_3": 16,
+      "rate": 1.0
+    }
+  },
+  "avg_search_ms": 17.09,
+  "p95_search_ms": 44.21,
+  "misses_at_3": [
+    {
+      "id": "Q-043",
+      "query": "转人工工单应包含哪些最小信息？",
+      "evidence_sets": [
+        [
+          "SOP-01-3"
+        ]
+      ],
+      "top3": [
+        "SOP-08-2",
+        "TRB-P005-2",
+        "SOP-10-2"
+      ]
+    },
+    {
+      "id": "Q-047",
+      "query": "耳机已经联网激活还能走七天无理由吗？",
+      "evidence_sets": [
+        [
+          "SOP-03-1"
+        ]
+      ],
+      "top3": [
+        "PRM-04-2",
+        "SOP-05-2",
+        "SOP-02-1"
+      ]
+    },
+    {
+      "id": "Q-057",
+      "query": "两件扩展坞全退时赠品怎么办？",
+      "evidence_sets": [
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "top3": [
+        "PRM-02-1",
+        "SOP-06-1",
+        "MAN-P008-3"
+      ]
+    },
+    {
+      "id": "Q-059",
+      "query": "签收 12 天的充电头坏了还能走什么售后？",
+      "evidence_sets": [
+        [
+          "SOP-07-1"
+        ]
+      ],
+      "top3": [
+        "TRB-P002-2",
+        "MAN-P002-3",
+        "TRB-P002-1"
+      ]
+    },
+    {
+      "id": "Q-061",
+      "query": "客服能凭一张照片直接保证退款吗？",
+      "evidence_sets": [
+        [
+          "SOP-07-3"
+        ]
+      ],
+      "top3": [
+        "SOP-07-2",
+        "LOG-02-2",
+        "SOP-05-1"
+      ]
+    },
+    {
+      "id": "Q-064",
+      "query": "物流停滞 96 小时客服应怎么回应？",
+      "evidence_sets": [
+        [
+          "SOP-08-3"
+        ]
+      ],
+      "top3": [
+        "LOG-02-1",
+        "LOG-01-3",
+        "LOG-02-2"
+      ]
+    },
+    {
+      "id": "Q-073",
+      "query": "满减订单只退一件会退一半钱吗？",
+      "evidence_sets": [
+        [
+          "PRM-01-3"
+        ]
+      ],
+      "top3": [
+        "SOP-06-1",
+        "SOP-06-3",
+        "SOP-06-2"
+      ]
+    },
+    {
+      "id": "Q-078",
+      "query": "ORD-1003 全退时数据线赠品要退吗？",
+      "evidence_sets": [
+        [
+          "PRM-03-2"
+        ]
+      ],
+      "top3": [
+        "SOP-06-2",
+        "PRM-03-3",
+        "PRM-03-1"
+      ]
+    },
+    {
+      "id": "Q-079",
+      "query": "只退一件扩展坞赠品能留着吗？",
+      "evidence_sets": [
+        [
+          "PRM-03-3"
+        ]
+      ],
+      "top3": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "Q-088",
+      "query": "物流四天没更新能直接说丢件了吗？",
+      "evidence_sets": [
+        [
+          "LOG-01-3"
+        ]
+      ],
+      "top3": [
+        "SOP-08-3",
+        "LOG-01-2",
+        "SOP-08-2"
+      ]
+    },
+    {
+      "id": "Q-091",
+      "query": "物流异常时可以直接承诺补发吗？",
+      "evidence_sets": [
+        [
+          "LOG-02-3"
+        ]
+      ],
+      "top3": [
+        "SOP-08-3",
+        "SOP-08-2",
+        "LOG-01-3"
+      ]
+    }
+  ],
+  "scope": "retrieval_only; answer accuracy, abstention, financial safety and live model behavior are not scored",
+  "mode": "pdf_hybrid"
+}

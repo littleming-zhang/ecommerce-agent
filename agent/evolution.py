@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.hooks import HookManager
+from agent.disclosure import sanitize_text
 from backend import db
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -347,8 +348,8 @@ def draft_lesson_from_feedback(
     if client is not None and model:
         prompt = (
             f"【买家原提问】\n{user_q}\n\n"
-            f"【AI 原回复】\n{bad_reply[:400]}\n\n"
-            f"【反馈原因 / 商家期望正确做法】\n{reason}"
+            f"【AI 原回复】\n{sanitize_text(bad_reply[:400])[0]}\n\n"
+            f"【反馈原因 / 商家期望正确做法】\n{sanitize_text(reason)[0]}"
         )
         messages = [
             {"role": "system", "content": LESSON_DRAFT_SYSTEM_PROMPT},

@@ -31,6 +31,7 @@ from agent.tools import ToolContext
 from backend import db
 from evals.run_eval import load_cases, validate_cases
 from web.server import ChatService, create_server
+from auth_helpers import make_auth_service, login_browser
 
 
 class _SeqClient:
@@ -228,20 +229,22 @@ class TestSelfEvolutionFlywheel(unittest.TestCase):
             db_path=self.db_path,
             online_cases_path=self.online_cases_path,
         )
-        server = create_server(service, port=0)
+        server = create_server(service, port=0, auth_service=make_auth_service(self.db_path))
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
         base = f"http://127.0.0.1:{server.server_port}"
-        opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        opener = login_browser(base)
+        merchant_opener = login_browser(base, "merchant")
 
         def _api(path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+            current = merchant_opener if path.startswith("/api/merchant/") else opener
             req = Request(
                 base + path,
                 data=json.dumps(body).encode("utf-8") if body is not None else None,
-                headers={"Content-Type": "application/json"} if body is not None else {},
+                headers={"Content-Type": "application/json", "X-CSRF-Token": current.csrf_token} if body is not None else {},
             )
             try:
-                resp = opener.open(req)
+                resp = current.open(req)
             except HTTPError as exc:
                 resp = exc
             with resp:

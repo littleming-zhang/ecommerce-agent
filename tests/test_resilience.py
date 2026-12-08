@@ -35,6 +35,7 @@ from agent.resilience import CircuitBreaker, ResilientLLMClient
 from agent.tools import ToolContext, execute_tool
 from backend import db
 from web.server import ChatService, create_server
+from auth_helpers import make_auth_service, login_browser
 
 
 class _StatusError(RuntimeError):
@@ -339,20 +340,21 @@ class TestProductionResilience(unittest.TestCase):
 
         client = _SeqClient([_slow_reply])
         service = ChatService(client, "mock-model", db_path=self.db_path, enable_graceful_degradation=True)
-        server = create_server(service, port=0)
+        server = create_server(service, port=0, auth_service=make_auth_service(self.db_path))
         srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
         srv_thread.start()
         base_url = f"http://127.0.0.1:{server.server_port}"
-        opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        opener = login_browser(base_url)
 
         def _req(path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+            current = opener
             req = Request(
                 base_url + path,
                 data=json.dumps(body).encode("utf-8") if body is not None else None,
-                headers={"Content-Type": "application/json"} if body is not None else {},
+                headers={"Content-Type": "application/json", "X-CSRF-Token": current.csrf_token} if body is not None else {},
             )
             try:
-                resp = opener.open(req)
+                resp = current.open(req)
             except HTTPError as exc:
                 resp = exc
             with resp:
@@ -554,7 +556,7 @@ class TestProductionResilience(unittest.TestCase):
 
         client = _SeqClient([lambda _kw: _slow_old_stream(), lambda _kw: _fast_new_stream()])
         service = ChatService(client, "mock-model", db_path=self.db_path)
-        _, browser = service.get_or_create_browser(None)
+        browser = "U001"
 
         old_outcome: list[str] = []
 
@@ -651,6 +653,315 @@ class TestProductionResilience(unittest.TestCase):
         )
         self.assertIsNotNone(card)
         self.assertIn("下单确认卡片", reply)
+
+    def test_loop_guard_blocks_duplicate_success_call_and_guardrail_wall_retry(self) -> None:
+        """LoopGuard 防重复：同参成功查询 0ms 去重；本轮已被风控拦截/挂审批的写工具同单换参直接锁死并强制收敛。"""
+        hooks = HookManager()
+        events: list[tuple[str, dict[str, Any]]] = []
+        hooks.on("*", lambda ev: events.append((ev.name, dict(ev.payload))))
+
+        # 1) 同参成功查询去重（验证第二次不真正执行 execute_tool）
+        tc_dup1 = SimpleNamespace(
+            id="call_od_1",
+            function=SimpleNamespace(name="get_order_detail", arguments='{"order_id":"ORD-1001"}'),
+        )
+        tc_dup2 = SimpleNamespace(
+            id="call_od_2",
+            function=SimpleNamespace(name="get_order_detail", arguments='{"order_id": "ORD-1001"}'),
+        )
+        dup_client = _SeqClient(
+            [
+                _mk_resp("", tool_calls=[tc_dup1]),
+                _mk_resp("", tool_calls=[tc_dup2]),
+                _mk_resp("您的订单 ORD-1001 状态正常。"),
+            ]
+        )
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-dup", db_path=self.db_path)
+
+        with patch("agent.loop.execute_tool", wraps=execute_tool) as spy_exec:
+            reply = run_agent_turn(dup_client, "deepseek-chat", ctx, tool_ctx, "查下 ORD-1001", hooks=hooks)
+        self.assertEqual(spy_exec.call_count, 1)
+        self.assertIn("ORD-1001", reply)
+        dup_payload = json.loads(dup_client.calls[2]["messages"][-1]["content"])
+        self.assertEqual(dup_payload["decision_code"], "DUPLICATE_TOOL_CALL")
+        self.assertTrue(any(n == "tool.duplicate_blocked" and p.get("reason") == "duplicate_success_call" for n, p in events))
+
+        # 2) 本轮已被 REQUIRE_APPROVAL 的写工具，换参数同单再试 -> 直接锁死且下一步 tool_choice='none'
+        events.clear()
+        tc_ref1 = SimpleNamespace(
+            id="call_ref_1",
+            function=SimpleNamespace(
+                name="execute_refund",
+                arguments='{"order_id":"ORD-1003","refund_type":"return_refund","return_quantity":1}',
+            ),
+        )
+        tc_ref2 = SimpleNamespace(
+            id="call_ref_2",
+            function=SimpleNamespace(
+                name="execute_refund",
+                arguments='{"order_id":"ORD-1003","refund_type":"return_refund"}',
+            ),
+        )
+        wall_client = _SeqClient(
+            [
+                _mk_resp("", tool_calls=[tc_ref1]),
+                _mk_resp("", tool_calls=[tc_ref2]),
+                _mk_resp("已为您提交审批，请等待专员审核。"),
+            ]
+        )
+        ctx2 = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        reply2 = run_agent_turn(wall_client, "deepseek-chat", ctx2, tool_ctx, "退 ORD-1003", hooks=hooks)
+        self.assertIn("审批", reply2)
+        lock_payload = json.loads(wall_client.calls[2]["messages"][-1]["content"])
+        self.assertEqual(lock_payload["decision_code"], "GUARDRAIL_LOCKED_IN_TURN")
+        self.assertEqual(wall_client.calls[2]["tool_choice"], "none")
+        self.assertTrue(any(n == "loop.forced_convergence" for n, _ in events))
+
+    def test_loop_guard_stops_search_spin_and_forces_convergence(self) -> None:
+        """LoopGuard 防检索空转：同轮连续换词调 search_products 第 3 次自动截停并切 tool_choice='none' 收敛。"""
+        hooks = HookManager()
+        ev_names: list[str] = []
+        hooks.on("*", lambda ev: ev_names.append(ev.name))
+
+        client = _SeqClient(
+            [
+                _mk_resp("", tool_calls=[SimpleNamespace(id="s1", function=SimpleNamespace(name="search_products", arguments='{"keyword":"充电"}'))]),
+                _mk_resp("", tool_calls=[SimpleNamespace(id="s2", function=SimpleNamespace(name="search_products", arguments='{"keyword":"磁吸充电"}'))]),
+                _mk_resp("", tool_calls=[SimpleNamespace(id="s3", function=SimpleNamespace(name="search_products", arguments='{"keyword":"便携磁吸充电"}'))]),
+                _mk_resp("综合刚才查到的商品，给您推荐极客磁吸无线充电宝。"),
+            ]
+        )
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-spin", db_path=self.db_path)
+
+        with patch("agent.loop.execute_tool", wraps=execute_tool) as spy_exec:
+            reply = run_agent_turn(client, "deepseek-chat", ctx, tool_ctx, "推荐一款充电宝", hooks=hooks)
+        self.assertEqual(spy_exec.call_count, 2)
+        self.assertIn("推荐", reply)
+        self.assertIn("loop.oscillation_detected", ev_names)
+        self.assertIn("loop.forced_convergence", ev_names)
+        self.assertEqual(client.calls[3]["tool_choice"], "none")
+        spin_payload = json.loads(client.calls[3]["messages"][-1]["content"])
+        self.assertEqual(spin_payload["decision_code"], "SEARCH_SPIN_DETECTED")
+
+    def test_loop_guard_detects_abab_ping_pong_oscillation_in_stream(self) -> None:
+        """LoopGuard 防 A->B->A->B 路径震荡（流式模式）：第 4 次交替调用立刻截停并强制收敛。"""
+        hooks = HookManager()
+        osc_events: list[dict[str, Any]] = []
+        hooks.on("loop.oscillation_detected", lambda ev: osc_events.append(dict(ev.payload)))
+
+        def _tc_stream(call_id: str, name: str, args: str):
+            return iter(
+                [
+                    SimpleNamespace(
+                        choices=[
+                            SimpleNamespace(
+                                delta=SimpleNamespace(
+                                    content=None,
+                                    tool_calls=[
+                                        SimpleNamespace(
+                                            index=0,
+                                            id=call_id,
+                                            function=SimpleNamespace(name=name, arguments=args),
+                                        )
+                                    ],
+                                )
+                            )
+                        ],
+                        usage=None,
+                    )
+                ]
+            )
+
+        final_stream = iter(
+            [
+                SimpleNamespace(
+                    choices=[SimpleNamespace(delta=SimpleNamespace(content="已为您汇总订单与商品核查结论。", tool_calls=None))],
+                    usage=None,
+                )
+            ]
+        )
+        client = _SeqClient(
+            [
+                _tc_stream("p1", "search_products", '{"keyword":"耳机"}'),
+                _tc_stream("p2", "get_order_detail", '{"order_id":"ORD-1001"}'),
+                _tc_stream("p3", "search_products", '{"keyword":"降噪耳机"}'),
+                _tc_stream("p4", "get_order_detail", '{"order_id":"ORD-1002"}'),
+                final_stream,
+            ]
+        )
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-pingpong", db_path=self.db_path)
+
+        reply, _ = run_agent_turn_stream(
+            client=client,
+            model="deepseek-chat",
+            context=ctx,
+            tool_ctx=tool_ctx,
+            user_input="帮我看看耳机和订单情况",
+            hooks=hooks,
+        )
+        self.assertIn("核查结论", reply)
+        self.assertEqual(len(osc_events), 1)
+        self.assertEqual(osc_events[0]["pattern"], "ping_pong")
+        self.assertEqual(client.calls[4]["tool_choice"], "none")
+
+    def test_max_steps_final_step_forces_tool_choice_none_for_graceful_convergence(self) -> None:
+        """走到 max_steps 最后一步时自动切 tool_choice='none'，体面收敛而非硬吐“处理步骤超出上限”。"""
+        client = _SeqClient(
+            [
+                _mk_resp("", tool_calls=[SimpleNamespace(id="m1", function=SimpleNamespace(name="list_my_orders", arguments="{}"))]),
+                _mk_resp("", tool_calls=[SimpleNamespace(id="m2", function=SimpleNamespace(name="get_order_detail", arguments='{"order_id":"ORD-1001"}'))]),
+                _mk_resp("已为您查清最近订单情况，目前均正常。"),
+            ]
+        )
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-max-conv", db_path=self.db_path)
+
+        reply = run_agent_turn(client, "deepseek-chat", ctx, tool_ctx, "查我订单", max_steps=3)
+        self.assertIn("已为您查清", reply)
+        self.assertEqual(client.calls[0]["tool_choice"], "auto")
+        self.assertEqual(client.calls[1]["tool_choice"], "auto")
+        self.assertEqual(client.calls[2]["tool_choice"], "none")
+
+    def test_guardrail_rejects_bad_return_quantity_and_fails_closed_on_rule_crash(self) -> None:
+        """Guardrail 鲁棒性：非法退货件数返回 DENY 不崩溃；规则链内部抛异常时 Fail-Closed 拦截且不泄原始栈。"""
+        from agent.guardrail import GuardrailChain
+
+        tool_ctx = ToolContext(user_id="U001", session_id="s-gr-safe", db_path=self.db_path)
+        for bad_qty in ("一件", 1.5, True, 0):
+            res = execute_tool(
+                "execute_refund",
+                json.dumps({"order_id": "ORD-1003", "refund_type": "return_refund", "return_quantity": bad_qty}),
+                tool_ctx,
+            )
+            self.assertEqual(res["guardrail_action"], "DENY")
+            self.assertEqual(res["data"]["decision_code"], "INVALID_RETURN_QUANTITY")
+
+        class _BoomRule:
+            name = "boom_rule"
+
+            def evaluate(self, _gctx: Any) -> Any:
+                raise RuntimeError("SECRET_INTERNAL_GUARDRAIL_BUG")
+
+        bad_chain = GuardrailChain([_BoomRule()])
+        with self.assertLogs(level="ERROR"):
+            res_err = execute_tool(
+                "execute_refund",
+                '{"order_id":"ORD-1003","refund_type":"return_refund"}',
+                tool_ctx,
+                guardrail_chain=bad_chain,
+            )
+        self.assertFalse(res_err["ok"])
+        self.assertEqual(res_err["decision_code"], "GUARDRAIL_EVALUATION_ERROR")
+        self.assertNotIn("SECRET_INTERNAL_GUARDRAIL_BUG", json.dumps(res_err, ensure_ascii=False))
+
+    def test_empty_llm_reply_retries_then_falls_back_and_never_returns_blank(self) -> None:
+        """LLM 返回空文本且无工具调用：首次自动重试 1 次恢复；若仍为空返回温和兜底话术，绝不落盘空泡泡。"""
+        hooks = HookManager()
+        ev_names: list[str] = []
+        hooks.on("*", lambda ev: ev_names.append(ev.name))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-empty", db_path=self.db_path)
+
+        # 1) 第一次空 -> 重试 1 次成功
+        c1 = _SeqClient([_mk_resp("   "), _mk_resp("您好，请问有什么可以帮您？")])
+        ctx1 = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        r1 = run_agent_turn(c1, "deepseek-chat", ctx1, tool_ctx, "你好", hooks=hooks)
+        self.assertIn("帮您", r1)
+        self.assertIn("llm.empty_reply_retry", ev_names)
+        self.assertEqual(len(c1.calls), 2)
+
+        # 2) 连续两次全空 -> 温和兜底话术，绝不返回空串
+        ev_names.clear()
+        c2 = _SeqClient([_mk_resp(""), _mk_resp("")])
+        ctx2 = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        r2 = run_agent_turn(c2, "deepseek-chat", ctx2, tool_ctx, "在吗", hooks=hooks)
+        self.assertTrue(r2.strip())
+        self.assertIn("llm.empty_reply_fallback", ev_names)
+
+    def test_stream_resilience_retries_zero_chunk_drop_and_tracks_mid_stream_failure(self) -> None:
+        """ResilientLLMClient 流式熔断：0 chunk 断流无感重试/切热备；半路吐字后断流正确计入熔断器失败。"""
+        cb = CircuitBreaker(failure_threshold=2, recovery_timeout_seconds=60.0)
+        hooks = HookManager()
+        ev_names: list[str] = []
+        hooks.on("*", lambda ev: ev_names.append(ev.name))
+
+        def _zero_chunk_drop():
+            if False:
+                yield None
+            raise ConnectionError("stream dropped before first chunk")
+
+        def _ok_stream(text: str):
+            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text, tool_calls=[]))], usage=None)
+
+        # 1) 0 chunk 首字前断流 -> 自动重试 1 次成功，不触发熔断
+        p1 = _SeqClient([_zero_chunk_drop(), _ok_stream("重试成功")])
+        rc1 = ResilientLLMClient(
+            primary_client=p1,
+            primary_model="deepseek-chat",
+            max_retries=1,
+            base_delay=0.0,
+            circuit_breaker=cb,
+            hooks=hooks,
+            sleep_fn=lambda _d: None,
+        )
+        chunks = list(rc1.chat.completions.create(model="deepseek-chat", messages=[], stream=True))
+        self.assertEqual(chunks[0].choices[0].delta.content, "重试成功")
+        self.assertIn("llm.retry", ev_names)
+        self.assertEqual(cb.status()["state"], "CLOSED")
+
+        # 2) 半路已吐出第 1 个 chunk 后断流（连续 2 次）-> 正确计入熔断并切换 OPEN
+        def _mid_stream_drop():
+            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="半截", tool_calls=[]))], usage=None)
+            raise ConnectionError("connection reset mid stream")
+
+        p2 = _SeqClient([_mid_stream_drop(), _mid_stream_drop()])
+        rc2 = ResilientLLMClient(
+            primary_client=p2,
+            primary_model="deepseek-chat",
+            max_retries=0,
+            base_delay=0.0,
+            circuit_breaker=cb,
+            hooks=hooks,
+            sleep_fn=lambda _d: None,
+        )
+        for _ in range(2):
+            with self.assertRaises(ConnectionError):
+                list(rc2.chat.completions.create(model="deepseek-chat", messages=[], stream=True))
+        self.assertEqual(cb.status()["state"], "OPEN")
+        self.assertIn("llm.circuit_open", ev_names)
+
+    def test_turn_wall_clock_deadline_forces_convergence_before_hanging(self) -> None:
+        """单轮总耗时预算保护：超过 turn_timeout_seconds 后自动切 tool_choice='none' 强制收敛，不长时间卡死锁。"""
+        hooks = HookManager()
+        ev_names: list[str] = []
+        hooks.on("*", lambda ev: ev_names.append(ev.name))
+
+        def _slow_step1(_kwargs: dict[str, Any]) -> Any:
+            time.sleep(0.06)
+            return _mk_resp(
+                "",
+                tool_calls=[SimpleNamespace(id="d1", function=SimpleNamespace(name="list_my_orders", arguments="{}"))],
+            )
+
+        client = _SeqClient([_slow_step1, _mk_resp("已为您整理好当前订单状态。")])
+        ctx = ConversationContext(build_system_prompt("张伟", "VIP黑金"))
+        tool_ctx = ToolContext(user_id="U001", session_id="s-deadline", db_path=self.db_path)
+
+        reply = run_agent_turn(
+            client,
+            "deepseek-chat",
+            ctx,
+            tool_ctx,
+            "查我所有订单",
+            max_steps=6,
+            hooks=hooks,
+            turn_timeout_seconds=0.03,
+        )
+        self.assertIn("订单状态", reply)
+        self.assertIn("loop.deadline_convergence", ev_names)
+        self.assertEqual(client.calls[1]["tool_choice"], "none")
 
 
 if __name__ == "__main__":

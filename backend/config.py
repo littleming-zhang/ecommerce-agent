@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+import sqlite3
+import math
 from typing import Any
 
 from backend import db
@@ -48,12 +50,14 @@ def _ensure_settings_table(db_path: Path) -> None:
         )
 
 
-def get_policy_config(db_path: Path = db.DEFAULT_DB_PATH) -> MerchantPolicyConfig:
+def get_policy_config(db_path: Path = db.DEFAULT_DB_PATH,
+                      connection: sqlite3.Connection | None = None) -> MerchantPolicyConfig:
     """读取当前商家动态策略配置；未配置项全部回退到最安全的 Fail-Closed 默认值。"""
-    _ensure_settings_table(db_path)
+    if connection is None:
+        _ensure_settings_table(db_path)
     defaults = MerchantPolicyConfig().to_dict()
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         rows = conn.execute("SELECT key, value FROM store_settings").fetchall()
 
     for row in rows:
@@ -80,7 +84,7 @@ def update_policy_config(
             raise ValueError(f"不支持的策略配置项：{key}")
         if key in _FLOAT_FIELDS:
             num = float(val)
-            if num < 0:
+            if not math.isfinite(num) or num < 0:
                 raise ValueError(f"策略额度 {key} 不能为负数：{num}")
             normalized.append((key, f"{num:.2f}", now))
         elif key in _BOOL_FIELDS:

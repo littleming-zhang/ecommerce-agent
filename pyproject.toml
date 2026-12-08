@@ -6,4 +6,9 @@ requires-python = ">=3.11"
 dependencies = [
     "openai>=1.50.0",
     "python-dotenv>=1.0.1",
+    "redis>=5,<8",
+    "rq>=2.8,<3",
 ]
+
+[project.optional-dependencies]
+kb = ["reportlab>=4,<5", "pypdf>=5,<8"]

@@ -1,0 +1,176 @@
+{
+  "dataset": "C:\\Users\\z2\\.gemini\\antigravity\\scratch\\ecommerce-agent\\evals\\kb_annotation_candidates.json",
+  "label_status": "annotation_candidate_do_not_tune_or_claim_independent",
+  "split": "holdout",
+  "mode": "bm25",
+  "selected_cases": 72,
+  "answerable_cases": 64,
+  "intent_groups": 36,
+  "unscored_behavior_counts": {
+    "unknown_or_refuse": 4,
+    "live_tool": 4
+  },
+  "single_count": 42,
+  "single_recall_at_1": 0.4048,
+  "single_recall_at_3": 0.7619,
+  "single_recall_at_5": 0.9048,
+  "multi_count": 22,
+  "multi_complete_at_6": 0.8182,
+  "group_both_variants_pass_rate": 0.75,
+  "retrieval_modes": {
+    "pdf_bm25": 64
+  },
+  "avg_search_ms_excludes_embedding_api": 24.16,
+  "p95_search_ms_excludes_embedding_api": 39.85,
+  "misses": [
+    {
+      "id": "H-046",
+      "intent_group": "single-023",
+      "query": "现在能买到 KeyCraft 吗，我要用什么实时信息确认？",
+      "expected": [
+        [
+          "MAN-P005-3"
+        ]
+      ],
+      "got": [
+        "PRM-05-2",
+        "TRB-P007-2",
+        "TRB-P005-2",
+        "PRM-05-1",
+        "TRB-P006-2",
+        "PRM-01-2"
+      ]
+    },
+    {
+      "id": "H-098",
+      "intent_group": "single-049",
+      "query": "联网使用过的 PadPro 出问题，售后该收集什么证据？",
+      "expected": [
+        [
+          "SOP-03-3"
+        ]
+      ],
+      "got": [
+        "TRB-P007-2",
+        "SOP-04-2",
+        "SOP-07-1",
+        "MAN-P006-2",
+        "TRB-P004-2",
+        "MAN-P001-3"
+      ]
+    },
+    {
+      "id": "H-137",
+      "intent_group": "single-069",
+      "query": "刚才退款工具超时，我要客服马上再点一次吗？",
+      "expected": [
+        [
+          "SOP-10-2"
+        ]
+      ],
+      "got": [
+        "PRM-01-2",
+        "SOP-06-3",
+        "SOP-09-1",
+        "PRM-04-3",
+        "SOP-07-2",
+        "SOP-02-3"
+      ]
+    },
+    {
+      "id": "H-175",
+      "intent_group": "single-088",
+      "query": "包裹四天不动，能直接判定丢失并赔钱吗？",
+      "expected": [
+        [
+          "LOG-01-3"
+        ]
+      ],
+      "got": [
+        "SOP-08-2",
+        "LOG-02-2",
+        "PRM-03-2",
+        "LOG-02-1",
+        "TRB-P007-1",
+        "LOG-01-3"
+      ]
+    },
+    {
+      "id": "H-196",
+      "intent_group": "multi_evidence-004",
+      "query": "蓝牙已连却只有一边有声，怎样排查并准备凭证？",
+      "expected": [
+        [
+          "TRB-P001-1",
+          "TRB-P001-2"
+        ]
+      ],
+      "got": [
+        "TRB-P001-1",
+        "TRB-P005-1",
+        "MAN-P005-2",
+        "MAN-P001-1",
+        "TRB-P008-1",
+        "SOP-07-2"
+      ]
+    },
+    {
+      "id": "H-198",
+      "intent_group": "multi_evidence-005",
+      "query": "3C1A 具体指哪些口，为什么电脑充电速度还取决于线？",
+      "expected": [
+        [
+          "MAN-P002-1",
+          "MAN-P002-2"
+        ]
+      ],
+      "got": [
+        "MAN-P004-2",
+        "MAN-P002-3",
+        "MAN-P003-2",
+        "MAN-P002-1",
+        "TRB-P004-2",
+        "TRB-P003-1"
+      ]
+    },
+    {
+      "id": "H-202",
+      "intent_group": "multi_evidence-007",
+      "query": "适配器有异味并掉电，安全动作和故障凭证分别是什么？",
+      "expected": [
+        [
+          "MAN-P002-3",
+          "TRB-P002-2"
+        ]
+      ],
+      "got": [
+        "TRB-P007-2",
+        "TRB-P004-2",
+        "TRB-P001-2",
+        "TRB-P002-1",
+        "TRB-P003-1",
+        "SOP-09-3"
+      ]
+    },
+    {
+      "id": "H-212",
+      "intent_group": "multi_evidence-012",
+      "query": "ThunderBolt 线能出 8K 吗，黑屏时逐项先查什么？",
+      "expected": [
+        [
+          "MAN-P004-2",
+          "TRB-P004-1"
+        ]
+      ],
+      "got": [
+        "TRB-P008-1",
+        "MAN-P004-1",
+        "TRB-P004-2",
+        "MAN-P004-2",
+        "TRB-P006-2",
+        "SOP-02-1"
+      ]
+    }
+  ],
+  "scope": "retrieval only; labels unreviewed; final answers, abstention, live tool safety and live API latency unscored"
+}

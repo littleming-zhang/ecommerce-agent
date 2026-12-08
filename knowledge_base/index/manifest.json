@@ -1,0 +1,393 @@
+{
+  "version": "v1",
+  "as_of": "2026-12-02",
+  "provenance": "self_authored_synthetic",
+  "source_of_truth": "backend/policy.py and live SQLite business tools",
+  "document_count": 34,
+  "page_count": 94,
+  "category_counts": {
+    "manual": 8,
+    "troubleshooting": 8,
+    "sop": 10,
+    "promotion": 5,
+    "logistics": 3
+  },
+  "documents": [
+    {
+      "doc_id": "MAN-P001",
+      "title": "AirSound Pro 3 降噪耳机 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P001"
+      ],
+      "path": "pdfs/manual/MAN-P001.pdf",
+      "pages": 3,
+      "sha256": "4e838ab22ad731bafb9889e44ac6a98671e02d2e65bfacb75aaab262809d6111",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P001",
+      "title": "AirSound Pro 3 降噪耳机 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P001"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P001.pdf",
+      "pages": 2,
+      "sha256": "2e2139b13a442b34a697cef2ce1fbc639009a9ab60d5112a5d1ed61a8fdabcd4",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P002",
+      "title": "GaN 100W 氮化镓充电头 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P002"
+      ],
+      "path": "pdfs/manual/MAN-P002.pdf",
+      "pages": 3,
+      "sha256": "c81b961a901630180e9941b14e344c2460bcb3830ea2de4885976fbd8127858d",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P002",
+      "title": "GaN 100W 氮化镓充电头 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P002"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P002.pdf",
+      "pages": 2,
+      "sha256": "1d8d1f0c7bbbbc8b7ea26a88f3d7dbfadf72d6e732d15e41b45b3bb06157eadc",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P003",
+      "title": "MagSlim 磁吸移动电源 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P003"
+      ],
+      "path": "pdfs/manual/MAN-P003.pdf",
+      "pages": 3,
+      "sha256": "8034d80bfcc4dc473e901a8269bfd2f19dfb9595f84efc16e122c5c42ed6f806",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P003",
+      "title": "MagSlim 磁吸移动电源 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P003"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P003.pdf",
+      "pages": 2,
+      "sha256": "cad41a4b757d0df665ccb0cbcfabe95ba8b0b139d4160808301bccf3f0c6d7d2",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P004",
+      "title": "ThunderBolt 4 高速数据线 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P004"
+      ],
+      "path": "pdfs/manual/MAN-P004.pdf",
+      "pages": 3,
+      "sha256": "eca5bb9ff4193d153e76af609ae03eb7e096c15ce58ad62eeaf350c2f82e43bc",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P004",
+      "title": "ThunderBolt 4 高速数据线 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P004"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P004.pdf",
+      "pages": 2,
+      "sha256": "d78d390358d67b694bf47962e64cafa94ffb10b6ac01b9096b9c5253ee9c7646",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P005",
+      "title": "KeyCraft 75 Pro 三模机械键盘 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P005"
+      ],
+      "path": "pdfs/manual/MAN-P005.pdf",
+      "pages": 3,
+      "sha256": "2c52eda843e2bb942afe41dcf47e47129c87e1ece841f7e4942c9e189381aac5",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P005",
+      "title": "KeyCraft 75 Pro 三模机械键盘 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P005"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P005.pdf",
+      "pages": 2,
+      "sha256": "aad4d73ea03d0a28c3791fd5a0d0890e4778c88f58bb664ed431d46f15a80a44",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P006",
+      "title": "PadPro 11英寸平板 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P006"
+      ],
+      "path": "pdfs/manual/MAN-P006.pdf",
+      "pages": 3,
+      "sha256": "6853448ede021f592fb6a3f7a15e32a302ec89dbccd180e95922c408d07f8b8a",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P006",
+      "title": "PadPro 11英寸平板 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P006"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P006.pdf",
+      "pages": 2,
+      "sha256": "e197b77b3637c62ee7b1e19ee87ba128f3c86f2c9ea31ec779eb6a30f8f8e12a",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P007",
+      "title": "定制镭雕凯夫拉保护壳 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P007"
+      ],
+      "path": "pdfs/manual/MAN-P007.pdf",
+      "pages": 3,
+      "sha256": "d40fe1b6775dade8d4d35665172f60cd1453daa0dc7e9a4ffddc0dac248bda90",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P007",
+      "title": "定制镭雕凯夫拉保护壳 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P007"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P007.pdf",
+      "pages": 2,
+      "sha256": "f48aaf09d29b8d419b38bb074b455d83e61f8a40b57e2dec82f1bcdfa7997e77",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "MAN-P008",
+      "title": "DockMax 11合1 扩展坞 · 使用说明",
+      "category": "manual",
+      "product_ids": [
+        "P008"
+      ],
+      "path": "pdfs/manual/MAN-P008.pdf",
+      "pages": 3,
+      "sha256": "2c111855315e3c4ff732d7f87ea5da331f3d4efae19b314f7f63acfd9597600d",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "TRB-P008",
+      "title": "DockMax 11合1 扩展坞 · 故障排查卡",
+      "category": "troubleshooting",
+      "product_ids": [
+        "P008"
+      ],
+      "path": "pdfs/troubleshooting/TRB-P008.pdf",
+      "pages": 2,
+      "sha256": "b7193a6f54e564b4fb4f464965a2a077764e43bf4a6b357e67a0bc273456ff62",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-01",
+      "title": "售后受理与订单归属核验",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-01.pdf",
+      "pages": 3,
+      "sha256": "6f7ec4cb4607c3013cdd95e52b8b94778777348ea0e0769a4cfa00cd662a1319",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-02",
+      "title": "七天无理由退货受理",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-02.pdf",
+      "pages": 3,
+      "sha256": "95c3f7d4239c2dca501eb9ce95f6519cb8b3688db6288ba362025c68ba93aade",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-03",
+      "title": "3C 激活设备与替代方案",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-03.pdf",
+      "pages": 3,
+      "sha256": "e143622bafb1f7e66c7dad1a1fa7835535e001a9d4c38afe9f9095885f8eba52",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-04",
+      "title": "私人定制商品售后",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-04.pdf",
+      "pages": 3,
+      "sha256": "150dff383c5c72b67bd6e1ce0298c071c73363cb943c8999fb73e4df954a6b25",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-05",
+      "title": "七天价保核验与审批",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-05.pdf",
+      "pages": 3,
+      "sha256": "0585382812a92e57651a616c297832820b40c96536d8777cf063beb2bb8d6aa5",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-06",
+      "title": "满减拆单退款与赠品",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-06.pdf",
+      "pages": 3,
+      "sha256": "d2ea8200f3b570ae78e944cc7af420a2ffb16fc18bcf6649cb93d9d7cb1ff3ad",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-07",
+      "title": "质保故障与图片凭证",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-07.pdf",
+      "pages": 3,
+      "sha256": "2c81ddee5c62d7d870b35a3b4beb341374ee883d00b114e1706bc67aaf8b831f",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-08",
+      "title": "改地址与物流异常拦截",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-08.pdf",
+      "pages": 3,
+      "sha256": "f81ad12545d4e99f41fe915cf7d7751286ed1a865c91ff9d059d491e03db1995",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-09",
+      "title": "待审资金申请与人工回执",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-09.pdf",
+      "pages": 3,
+      "sha256": "9b37da10c309af8da52fc1f57c63c719a9399b820e4a692dd8274894b4afee30",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "SOP-10",
+      "title": "重复申请、异常和人工兜底",
+      "category": "sop",
+      "product_ids": [],
+      "path": "pdfs/sop/SOP-10.pdf",
+      "pages": 3,
+      "sha256": "9c20a1dfc78a41a0204bb7036c69ce5f31ebc282a6e11e40a9d7de103d95cb46",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "PRM-01",
+      "title": "满 500 减 100 活动规则",
+      "category": "promotion",
+      "product_ids": [],
+      "path": "pdfs/promotion/PRM-01.pdf",
+      "pages": 3,
+      "sha256": "13715f6db57e9c8b943228a93fbabd5c18f69882881f6cdcd315f372211bc4b5",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "PRM-02",
+      "title": "大促拆单退款计算示例",
+      "category": "promotion",
+      "product_ids": [],
+      "path": "pdfs/promotion/PRM-02.pdf",
+      "pages": 3,
+      "sha256": "e6c678939fc644e0250cb647f1aef2d2b2aa5d4c9e3c6c1c27882c04d60f5ffd",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "PRM-03",
+      "title": "大促订单赠品返还",
+      "category": "promotion",
+      "product_ids": [],
+      "path": "pdfs/promotion/PRM-03.pdf",
+      "pages": 3,
+      "sha256": "d52954003183e2d785e80f3ad5618299578c502cf409baf1889e9304b853808a",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "PRM-04",
+      "title": "大促期间七天价保问答",
+      "category": "promotion",
+      "product_ids": [],
+      "path": "pdfs/promotion/PRM-04.pdf",
+      "pages": 3,
+      "sha256": "29ed5396553184647e147be334ba3e9118252894e2d61786af752eadec34b975",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "PRM-05",
+      "title": "活动库存与购买确认说明",
+      "category": "promotion",
+      "product_ids": [],
+      "path": "pdfs/promotion/PRM-05.pdf",
+      "pages": 3,
+      "sha256": "19efcbf4bd51a47dc2a10425bb290b6d3b7359bd8eeb77edbf34a2658e6cfb33",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "LOG-01",
+      "title": "订单履约状态与物流查询",
+      "category": "logistics",
+      "product_ids": [],
+      "path": "pdfs/logistics/LOG-01.pdf",
+      "pages": 3,
+      "sha256": "ad0284d8c74c5a64e7a6ccbd2bd61b656f38e0e95f7db036e10a6ed03fd16314",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "LOG-02",
+      "title": "滞留与疑似破损包裹处理",
+      "category": "logistics",
+      "product_ids": [],
+      "path": "pdfs/logistics/LOG-02.pdf",
+      "pages": 3,
+      "sha256": "c1c96f66e4effffa3ee0c225b5e56d3d2d6aadcbd2f47bdef711ba7720d4bbbc",
+      "provenance": "self_authored_synthetic"
+    },
+    {
+      "doc_id": "LOG-03",
+      "title": "收货地址修改与拒收",
+      "category": "logistics",
+      "product_ids": [],
+      "path": "pdfs/logistics/LOG-03.pdf",
+      "pages": 3,
+      "sha256": "d745a9923e5d63d09004599a09b6e1677949dd4ae5645ba757ec1f3e123c6ba4",
+      "provenance": "self_authored_synthetic"
+    }
+  ],
+  "audience_counts": {
+    "public": 94,
+    "internal": 4
+  }
+}

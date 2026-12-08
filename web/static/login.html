@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>
+      登录 · 极客数码
+    </title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/auth.css">
+    <script type="module" src="/login.js">
+    </script>
+  </head>
+  <body class="login-page">
+    <main class="login-shell">
+      <section class="login-intro">
+        <a class="login-brand" href="/">
+          G
+          <span>
+            ·
+          </span>
+          极客数码
+        </a>
+        <div>
+          <p class="login-eyebrow">
+            GEEK DIGITAL SERVICE
+          </p>
+          <h1>
+            每一次咨询，
+            <br>
+            都有妥善的回应。
+          </h1>
+          <p>
+            商品选购、订单查询与售后服务，
+            <br>
+            从这里开始。
+          </p>
+        </div>
+        <p class="login-footer">
+          极客数码官方旗舰店 · 客服中心
+        </p>
+      </section>
+      <section class="login-card" aria-labelledby="login-title">
+        <p class="login-eyebrow">
+          WELCOME BACK
+        </p>
+        <h2 id="login-title">
+          欢迎回来
+        </h2>
+        <p class="login-description">
+          登录您的账号，继续专属服务。
+        </p>
+        <form id="login-form">
+          <label for="username">
+            账号
+          </label>
+          <input id="username" name="username" autocomplete="username" maxlength="100" placeholder="请输入账号" required autofocus>
+          <label for="password">
+            密码
+          </label>
+          <div class="password-field">
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="请输入密码" required>
+            <button id="toggle-password" type="button" aria-label="显示密码" aria-pressed="false">
+              显示
+            </button>
+          </div>
+          <p id="login-error" class="login-error" role="alert" hidden>
+          </p>
+          <button id="login-button" class="login-submit" type="submit">
+            登录
+            <span aria-hidden="true">
+              ↗
+            </span>
+          </button>
+        </form>
+        <p class="login-help">
+          使用已分配的买家或商家账号登录。
+          <br>
+          账号如有问题，请联系店铺管理员。
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

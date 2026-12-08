@@ -1,0 +1,333 @@
+{
+  "dataset": "C:\\Users\\z2\\.gemini\\antigravity\\scratch\\ecommerce-agent\\evals\\kb_annotation_candidates.json",
+  "label_status": "annotation_candidate_do_not_tune_or_claim_independent",
+  "split": "all",
+  "mode": "bm25",
+  "selected_cases": 300,
+  "answerable_cases": 248,
+  "intent_groups": 150,
+  "unscored_behavior_counts": {
+    "unknown_or_refuse": 30,
+    "live_tool": 22
+  },
+  "single_count": 188,
+  "single_recall_at_1": 0.5319,
+  "single_recall_at_3": 0.8245,
+  "single_recall_at_5": 0.9574,
+  "multi_count": 60,
+  "multi_complete_at_6": 0.8667,
+  "group_both_variants_pass_rate": 0.879,
+  "retrieval_modes": {
+    "pdf_bm25": 248
+  },
+  "avg_search_ms_excludes_embedding_api": 24.97,
+  "p95_search_ms_excludes_embedding_api": 42.07,
+  "misses": [
+    {
+      "id": "H-030",
+      "intent_group": "single-015",
+      "query": "电池疑似膨胀，联系售后前应如何安全处理和留证？",
+      "expected": [
+        [
+          "TRB-P003-2"
+        ]
+      ],
+      "got": [
+        "LOG-02-1",
+        "LOG-02-2",
+        "MAN-P002-3",
+        "LOG-02-3",
+        "TRB-P001-2",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-068",
+      "intent_group": "single-034",
+      "query": "收到定制壳刻字有误，拍照和订单确认记录怎样比对？",
+      "expected": [
+        [
+          "TRB-P007-1"
+        ]
+      ],
+      "got": [
+        "SOP-04-1",
+        "MAN-P007-2",
+        "SOP-04-3",
+        "MAN-P007-3",
+        "SOP-07-2",
+        "PRM-01-2"
+      ]
+    },
+    {
+      "id": "H-098",
+      "intent_group": "single-049",
+      "query": "联网使用过的 PadPro 出问题，售后该收集什么证据？",
+      "expected": [
+        [
+          "TRB-P006-2"
+        ]
+      ],
+      "got": [
+        "TRB-P007-2",
+        "SOP-04-2",
+        "SOP-07-1",
+        "MAN-P006-2",
+        "TRB-P004-2",
+        "MAN-P001-3"
+      ]
+    },
+    {
+      "id": "H-113",
+      "intent_group": "single-057",
+      "query": "扩展坞两件全退时，随单送的数据线要一并寄回吗？",
+      "expected": [
+        [
+          "SOP-06-2"
+        ],
+        [
+          "PRM-03-2"
+        ]
+      ],
+      "got": [
+        "PRM-02-1",
+        "PRM-02-2",
+        "SOP-06-1",
+        "MAN-P008-2",
+        "MAN-P004-1",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-130",
+      "intent_group": "single-065",
+      "query": "审核单号有了，能否说钱已打出，还能聊其他商品吗？",
+      "expected": [
+        [
+          "SOP-09-1"
+        ]
+      ],
+      "got": [
+        "SOP-05-3",
+        "SOP-01-1",
+        "PRM-02-3",
+        "SOP-02-3",
+        "MAN-P008-3",
+        "SOP-04-2"
+      ]
+    },
+    {
+      "id": "H-149",
+      "intent_group": "single-075",
+      "query": "两件扩展坞全退，凭什么不按原价 798 退？",
+      "expected": [
+        [
+          "PRM-02-2"
+        ],
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "MAN-P008-2",
+        "TRB-P008-1",
+        "PRM-01-1",
+        "MAN-P008-1"
+      ]
+    },
+    {
+      "id": "H-154",
+      "intent_group": "single-077",
+      "query": "促销门槛达标与赠品资格是否必然相同？",
+      "expected": [
+        [
+          "PRM-03-1"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-05-3",
+        "PRM-01-3",
+        "SOP-06-3",
+        "PRM-03-3",
+        "SOP-06-2"
+      ]
+    },
+    {
+      "id": "H-157",
+      "intent_group": "single-079",
+      "query": "我只退一个 DockMax，赠品线是不是肯定归我？",
+      "expected": [
+        [
+          "PRM-03-3"
+        ],
+        [
+          "SOP-06-3"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-03-1",
+        "PRM-02-1",
+        "MAN-P002-2",
+        "SOP-06-2",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-196",
+      "intent_group": "multi_evidence-004",
+      "query": "蓝牙已连却只有一边有声，怎样排查并准备凭证？",
+      "expected": [
+        [
+          "TRB-P001-1",
+          "TRB-P001-2"
+        ]
+      ],
+      "got": [
+        "TRB-P001-1",
+        "TRB-P005-1",
+        "MAN-P005-2",
+        "MAN-P001-1",
+        "TRB-P008-1",
+        "SOP-07-2"
+      ]
+    },
+    {
+      "id": "H-200",
+      "intent_group": "multi_evidence-006",
+      "query": "充电头接电脑和手机一起用变慢，连接方式与排查步骤是什么？",
+      "expected": [
+        [
+          "MAN-P002-2",
+          "TRB-P002-1"
+        ]
+      ],
+      "got": [
+        "TRB-P005-1",
+        "TRB-P003-1",
+        "TRB-P004-2",
+        "TRB-P002-1",
+        "MAN-P002-1",
+        "TRB-P008-1"
+      ]
+    },
+    {
+      "id": "H-202",
+      "intent_group": "multi_evidence-007",
+      "query": "适配器有异味并掉电，安全动作和故障凭证分别是什么？",
+      "expected": [
+        [
+          "MAN-P002-3",
+          "TRB-P002-2"
+        ]
+      ],
+      "got": [
+        "TRB-P007-2",
+        "TRB-P004-2",
+        "TRB-P001-2",
+        "TRB-P002-1",
+        "TRB-P003-1",
+        "SOP-09-3"
+      ]
+    },
+    {
+      "id": "H-212",
+      "intent_group": "multi_evidence-012",
+      "query": "ThunderBolt 线能出 8K 吗，黑屏时逐项先查什么？",
+      "expected": [
+        [
+          "MAN-P004-2",
+          "TRB-P004-1"
+        ]
+      ],
+      "got": [
+        "TRB-P008-1",
+        "MAN-P004-1",
+        "TRB-P004-2",
+        "MAN-P004-2",
+        "TRB-P006-2",
+        "SOP-02-1"
+      ]
+    },
+    {
+      "id": "H-213",
+      "intent_group": "multi_evidence-013",
+      "query": "雷电线日常如何防折损，报修时要提供哪些连接信息？",
+      "expected": [
+        [
+          "MAN-P004-3",
+          "TRB-P004-2"
+        ]
+      ],
+      "got": [
+        "MAN-P004-3",
+        "TRB-P002-2",
+        "MAN-P002-2",
+        "MAN-P003-2",
+        "TRB-P007-2",
+        "MAN-P004-2"
+      ]
+    },
+    {
+      "id": "H-221",
+      "intent_group": "multi_evidence-017",
+      "query": "PadPro 的屏幕和容量是什么，首次联网要注意哪项售后规则？",
+      "expected": [
+        [
+          "MAN-P006-1",
+          "MAN-P006-2"
+        ]
+      ],
+      "got": [
+        "MAN-P006-2",
+        "MAN-P006-3",
+        "MAN-P003-2",
+        "TRB-P006-1",
+        "TRB-P006-2",
+        "MAN-P008-2"
+      ]
+    },
+    {
+      "id": "H-231",
+      "intent_group": "multi_evidence-022",
+      "query": "定制壳标称质保多久，开裂申请时准备哪些证据？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "TRB-P007-1",
+        "SOP-04-2",
+        "SOP-07-1",
+        "MAN-P007-1",
+        "SOP-09-3",
+        "SOP-04-1"
+      ]
+    },
+    {
+      "id": "H-232",
+      "intent_group": "multi_evidence-022",
+      "query": "P007 是否还在保怎样算，壳体裂纹需要哪些订单资料？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "MAN-P007-2",
+        "MAN-P007-3",
+        "TRB-P007-1",
+        "MAN-P002-3",
+        "SOP-04-2",
+        "SOP-01-2"
+      ]
+    }
+  ],
+  "scope": "retrieval only; labels unreviewed; final answers, abstention, live tool safety and live API latency unscored"
+}

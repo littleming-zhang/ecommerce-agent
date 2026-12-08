@@ -9,17 +9,39 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Literal
 
 from agent import approval, memory
+from agent.disclosure import public_tool_result
 from agent.guardrail import GuardrailChain, build_default_guardrail_chain
-from backend import actions, db, policy
+from backend import actions, db, policy, finance
 
 RiskLevel = Literal["L1", "L2", "L3"]
 DEFAULT_ORDERS_LIMIT = 10
 MAX_TOOL_OUTPUT_CHARS = 4000
+
+
+_TOOL_STATUS_LABELS: dict[str, str] = {
+    "search_products": "正在检索店铺商品（Hybrid RAG）…",
+    "list_my_orders": "正在查询您的历史订单…",
+    "get_order_detail": "正在核实订单与实时物流…",
+    "check_return_eligibility": "正在调用规则引擎核算售后资格与金额…",
+    "check_price_protection": "正在核算 7 天价保差价…",
+    "check_address_modifiable": "正在检查订单是否支持改址…",
+    "modify_shipping_address": "正在更新订单收货地址…",
+    "execute_refund": "正在通过风控安检并处理退款申请…",
+    "issue_apology_coupon": "正在核验安抚券额度…",
+    "prepare_order_draft": "正在校验库存并生成订单确认卡片…",
+    "escalate_to_human": "正在为您建立人工专员交接工单…",
+}
+
+
+def get_tool_status_label(name: str) -> str:
+    """表现层进度文案与工具定义放在一起，loop 只负责通知时机。"""
+    return _TOOL_STATUS_LABELS.get(name, f"正在调用 {name}…")
 
 
 @dataclass(frozen=True)
@@ -27,6 +49,7 @@ class ToolContext:
     user_id: str
     session_id: str = "default"
     db_path: Path = db.DEFAULT_DB_PATH
+    request_key: str | None = None  # 服务端持久化步骤引用，不进入模型工具参数。
 
 
 # ---------- 1. L1 只读查询工具 ----------
@@ -40,10 +63,32 @@ def _search_products(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         in_stock_only=bool(args.get("in_stock_only", False)),
         db_path=ctx.db_path,
     )
-    return {
+    result = {
         "retrieval_mode": res["mode"],
         "products": res["products"],
     }
+    # 推荐可过滤缺货，但“查某商品库存”不能把缺货误答成店铺没有这款商品。
+    keyword = str(args.get("keyword", "")).strip().lower()
+    if keyword and args.get("in_stock_only"):
+        all_products = db.filter_products_sql(max_price=args.get("max_price"), in_stock_only=False, db_path=ctx.db_path)
+        result["out_of_stock_exact_matches"] = [
+            p for p in all_products
+            if p["stock"] <= 0 and keyword in (p["name"] + " " + p["specs"]).lower()
+        ][:5]
+    return result
+
+
+def _search_knowledge_base(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from backend.kb_retriever import search_knowledge_base
+
+    del ctx  # 静态公开资料不读取买家身份或订单信息。
+    return search_knowledge_base(
+        query=str(args.get("query", "")),
+        category=str(args["category"]) if args.get("category") else None,
+        product_id=str(args["product_id"]).upper() if args.get("product_id") else None,
+        top_k=args.get("top_k", 4),
+        use_dense=True,
+    )
 
 
 def _list_my_orders(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -111,10 +156,14 @@ def _modify_shipping_address(ctx: ToolContext, args: dict[str, Any]) -> dict[str
         user_id=ctx.user_id,
         new_address=str(args.get("new_address", "")),
         db_path=ctx.db_path,
+        request_key=ctx.request_key,
     )
     if res.get("executed"):
         # 硬事实同步更新用户默认收货地址（0 LLM）
-        memory.sync_user_hard_facts(ctx.user_id, db_path=ctx.db_path)
+        try:
+            memory.sync_user_hard_facts(ctx.user_id, db_path=ctx.db_path)
+        except Exception:
+            logging.exception("地址已更新，衍生用户画像稍后重新同步")
     return res
 
 
@@ -128,6 +177,7 @@ def _execute_refund(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         return_quantity=return_qty,
         approved_by_human=False,
         db_path=ctx.db_path,
+        request_key=ctx.request_key,
     )
 
 
@@ -139,7 +189,12 @@ def _issue_apology_coupon(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
         reason=str(args.get("reason", "")),
         approved_by_human=False,
         db_path=ctx.db_path,
+        request_key=ctx.request_key,
     )
+
+
+def _get_financial_request_status(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    return finance.query_request(ctx.user_id, str(args.get("request_key", "")), ctx.db_path)
 
 
 def _escalate_to_human(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -151,6 +206,7 @@ def _escalate_to_human(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]
         order_id=order_id,
         suggested_plan=str(args.get("suggested_plan", "")),
         db_path=ctx.db_path,
+        request_key=ctx.request_key,
     )
 
 
@@ -161,13 +217,16 @@ def _prepare_order_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, An
         quantity=int(args.get("quantity", 1) or 1),
         shipping_address=str(args.get("shipping_address", "")),
         db_path=ctx.db_path,
+        request_key=ctx.request_key,
     )
 
 
 # ---------- 4. 风险等级元数据 & 给 LLM 看的工具 Schema ----------
 
 TOOL_RISK_LEVELS: dict[str, RiskLevel] = {
+    "get_financial_request_status": "L1",
     "search_products": "L1",
+    "search_knowledge_base": "L1",
     "list_my_orders": "L1",
     "get_order_detail": "L1",
     "check_return_eligibility": "L1",
@@ -181,6 +240,28 @@ TOOL_RISK_LEVELS: dict[str, RiskLevel] = {
 }
 
 TOOLS_SCHEMA: list[dict[str, Any]] = [
+    {"type": "function", "function": {
+        "name": "get_financial_request_status",
+        "description": "查询当前买家已提交的退款、价保或安抚券申请的真实办理状态。恢复中断或结果未知时，使用原结果中的 request_key 查询，不能猜测成功或重复申请。",
+        "parameters": {"type": "object", "properties": {"request_key": {"type": "string"}}, "required": ["request_key"]},
+    }},
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "description": "检索店铺 PDF 知识库中的商品使用说明、故障排查、售后 SOP、活动规则和物流流程。返回原文摘录与 PDF 页码。资料只用于解释通用信息，订单资格、金额、实时价格与库存仍须调用业务工具。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "买家的具体资料问题或关键词"},
+                    "category": {"type": "string", "enum": ["manual", "troubleshooting", "sop", "promotion", "logistics"], "description": "可选资料分类"},
+                    "product_id": {"type": "string", "description": "可选商品编号，例如 P001；只在查询某商品说明/排障时使用"},
+                    "top_k": {"type": "integer", "description": "返回条数，默认 4，最多 6"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -202,7 +283,7 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     },
                     "in_stock_only": {
                         "type": "boolean",
-                        "description": "是否仅返回有货商品，默认 false",
+                        "description": "仅在推荐可购买商品时设为 true；询问某款商品实时库存时应为 false。即使设为 true，工具也会额外返回精确匹配的缺货商品。",
                     },
                 },
                 "required": [],
@@ -440,7 +521,9 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
 ]
 
 _HANDLERS: dict[str, Callable[[ToolContext, dict[str, Any]], dict[str, Any]]] = {
+    "get_financial_request_status": _get_financial_request_status,
     "search_products": _search_products,
+    "search_knowledge_base": _search_knowledge_base,
     "list_my_orders": _list_my_orders,
     "get_order_detail": _get_order_detail,
     "check_return_eligibility": _check_return_eligibility,
@@ -462,6 +545,11 @@ def get_tools_schema() -> list[dict[str, Any]]:
 
 def get_tool_risk_level(name: str) -> RiskLevel | None:
     return TOOL_RISK_LEVELS.get(name)
+
+
+def is_write_tool(name: str) -> bool:
+    """循环保护和降级事实提取共用风险元数据，避免各自维护工具名单。"""
+    return get_tool_risk_level(name) in ("L2", "L3")
 
 
 def truncate_tool_result(
@@ -539,10 +627,34 @@ def normalize_tool_result(
         "guardrail_action": "ALLOW",
         "data": raw_data,
     }
-    return truncate_tool_result(wrapped, max_chars=max_output_chars)
+    return truncate_tool_result(public_tool_result(tool_name, wrapped), max_chars=max_output_chars)
 
 
-def execute_tool(
+def _recover_tool_internal(name: str, arguments_raw: str, ctx: ToolContext,
+                 guardrail_chain: GuardrailChain | None = None, query_only: bool = False) -> dict[str, Any]:
+    """恢复未拿到结果的工具；只读可重查，写操作须由后端核验后才允许重放。"""
+    if get_tool_risk_level(name) == "L1":
+        return execute_tool(name, arguments_raw, ctx, guardrail_chain=guardrail_chain)
+    if name in (finance.FINANCIAL_TOOLS | actions.IDEMPOTENT_TOOLS) and ctx.request_key:
+        # 当前适配器的变更与申请结果在一个 SQLite 事务中；无记录意味着该事务未生效。
+        # 外部支付适配器需要先查询渠道，不可照搬这个分支。
+        if not query_only:
+            return execute_tool(name, arguments_raw, ctx, guardrail_chain=guardrail_chain)
+        args = json.loads(arguments_raw)
+        previous = (finance.get_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
+                    if name in finance.FINANCIAL_TOOLS else actions.get_write_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path))
+        if previous is not None:
+            return normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name]) or _build_tool_error("原结果无效", tool_name=name)
+    return {
+        "ok": False, "risk_level": get_tool_risk_level(name), "status": "UNKNOWN",
+        "decision_code": "TOOL_RESULT_UNKNOWN", "retryable": False,
+        "recovery_hint": "本次写操作的结果尚未确认，请先查询对应业务状态，必要时转人工核验。",
+        "data": {"executed": False, "result_unknown": True,
+                 "message": "系统恢复了中断任务，该操作结果正在核验，请勿重复办理。"},
+    }
+
+
+def _execute_tool_internal(
     name: str,
     arguments_raw: str,
     ctx: ToolContext,
@@ -573,14 +685,41 @@ def execute_tool(
             recovery_hint="请输出严格合法的 JSON 对象参数（核对引号与必填字段）后再重试一次。",
         )
 
+    if name in finance.FINANCIAL_TOOLS and ctx.request_key:
+        try:
+            previous = finance.get_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
+        except (ValueError, TypeError, ArithmeticError) as exc:
+            return _build_tool_error(str(exc), tool_name=name, decision_code="INVALID_TOOL_ARGS")
+        if previous is not None:
+            result = normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name], max_output_chars=max_output_chars)
+            if previous.get("status") == "PENDING_APPROVAL" and result is not None:
+                result["guardrail_action"] = "REQUIRE_APPROVAL"
+            return result or _build_tool_error("无法读取原操作结果", tool_name=name)
+
+    if name in actions.IDEMPOTENT_TOOLS and ctx.request_key:
+        previous = actions.get_write_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
+        if previous is not None:
+            return normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name], max_output_chars=max_output_chars) or _build_tool_error("无法读取原操作结果", tool_name=name)
+
     chain = guardrail_chain or build_default_guardrail_chain()
-    decision = chain.evaluate(
-        tool_name=name,
-        args=args,
-        user_id=ctx.user_id,
-        session_id=ctx.session_id,
-        db_path=ctx.db_path,
-    )
+    try:
+        decision = chain.evaluate(
+            tool_name=name,
+            args=args,
+            user_id=ctx.user_id,
+            session_id=ctx.session_id,
+            db_path=ctx.db_path,
+        )
+    except Exception:
+        # Fail-Closed：风控规则链自身发生任何意外异常时，一律阻断执行，且原始异常仅写私有日志不外泄
+        logging.exception("风控规则核验异常: %s", name)
+        return _build_tool_error(
+            "风控规则核验异常，已拒绝执行该操作。",
+            tool_name=name,
+            retryable=False,
+            decision_code="GUARDRAIL_EVALUATION_ERROR",
+            recovery_hint="风控安全核验出现异常，已拒绝执行该操作；请核对参数或调用 escalate_to_human 转人工处理。",
+        )
 
     if decision.action == "DENY":
         return {
@@ -606,6 +745,7 @@ def execute_tool(
             audit_reason=decision.audit_reason,
             rule_code=decision.rule_code,
             db_path=ctx.db_path,
+            request_key=ctx.request_key,
         )
         return {
             "ok": True,
@@ -618,6 +758,7 @@ def execute_tool(
                 "rule_code": decision.rule_code,
                 "approval_id": pending["approval_id"],
                 "ticket_id": pending["ticket_id"],
+                "request_key": pending["request_key"],
                 "order_id": pending["order_id"],
                 "computed_amount": pending["computed_amount"],
                 "message": (
@@ -643,7 +784,8 @@ def execute_tool(
                 return normalized
             last_error = f"工具 {name} 返回了空结果或非法结构"
         except Exception as exc:
-            last_error = f"工具执行异常：{exc}"
+            logging.exception("工具 %s 执行异常", name)
+            last_error = "工具暂时不可用，请稍后重试或转人工核验。"
 
         if attempt + 1 < max_attempts:
             continue
@@ -654,3 +796,17 @@ def execute_tool(
         retryable=is_l1,
         decision_code="EMPTY_OR_FAILED_TOOL_OUTPUT",
     )
+
+
+def execute_tool(name: str, arguments_raw: str, ctx: ToolContext,
+                 guardrail_chain: GuardrailChain | None = None,
+                 max_output_chars: int = MAX_TOOL_OUTPUT_CHARS) -> dict[str, Any]:
+    """执行结果先经过公开投影，再交给模型与界面。"""
+    result = _execute_tool_internal(name, arguments_raw, ctx, guardrail_chain, max_output_chars)
+    return truncate_tool_result(public_tool_result(name, result), max_chars=max_output_chars)
+
+
+def recover_tool(name: str, arguments_raw: str, ctx: ToolContext,
+                 guardrail_chain: GuardrailChain | None = None, query_only: bool = False) -> dict[str, Any]:
+    """旧后端回执重放也必须重新应用当前公开策略。"""
+    return public_tool_result(name, _recover_tool_internal(name, arguments_raw, ctx, guardrail_chain, query_only))

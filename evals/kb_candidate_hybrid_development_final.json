@@ -1,0 +1,121 @@
+{
+  "dataset": "C:\\Users\\z2\\.gemini\\antigravity\\scratch\\ecommerce-agent\\evals\\kb_annotation_candidates.json",
+  "label_status": "annotation_candidate_do_not_tune_or_claim_independent",
+  "split": "development",
+  "mode": "hybrid",
+  "selected_cases": 228,
+  "answerable_cases": 184,
+  "intent_groups": 114,
+  "unscored_behavior_counts": {
+    "unknown_or_refuse": 26,
+    "live_tool": 18
+  },
+  "single_count": 146,
+  "single_recall_at_1": 0.6096,
+  "single_recall_at_3": 0.9178,
+  "single_recall_at_5": 0.9863,
+  "multi_count": 38,
+  "multi_complete_at_6": 0.9211,
+  "group_both_variants_pass_rate": 0.9565,
+  "retrieval_modes": {
+    "pdf_hybrid:text-embedding-v3:512": 184
+  },
+  "avg_search_ms_excludes_embedding_api": 48.82,
+  "p95_search_ms_excludes_embedding_api": 93.77,
+  "misses": [
+    {
+      "id": "H-117",
+      "intent_group": "single-059",
+      "query": "充电头签收十多天又坏了，超出无理由后还有什么渠道？",
+      "expected": [
+        [
+          "SOP-07-1"
+        ]
+      ],
+      "got": [
+        "MAN-P002-3",
+        "TRB-P002-2",
+        "LOG-02-2",
+        "TRB-P002-1",
+        "PRM-03-2",
+        "LOG-02-1"
+      ]
+    },
+    {
+      "id": "H-121",
+      "intent_group": "single-061",
+      "query": "发一张照片能让客服直接承诺换新或退款吗？",
+      "expected": [
+        [
+          "SOP-07-3"
+        ]
+      ],
+      "got": [
+        "SOP-07-2",
+        "LOG-02-2",
+        "SOP-10-3",
+        "PRM-01-2",
+        "SOP-05-1",
+        "SOP-06-3"
+      ]
+    },
+    {
+      "id": "H-213",
+      "intent_group": "multi_evidence-013",
+      "query": "雷电线日常如何防折损，报修时要提供哪些连接信息？",
+      "expected": [
+        [
+          "MAN-P004-3",
+          "TRB-P004-2"
+        ]
+      ],
+      "got": [
+        "MAN-P004-3",
+        "TRB-P002-2",
+        "MAN-P002-2",
+        "MAN-P003-2",
+        "TRB-P007-2",
+        "MAN-P004-2"
+      ]
+    },
+    {
+      "id": "H-231",
+      "intent_group": "multi_evidence-022",
+      "query": "定制壳标称质保多久，开裂申请时准备哪些证据？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "SOP-07-1",
+        "SOP-04-2",
+        "TRB-P007-1",
+        "MAN-P007-1",
+        "SOP-09-3",
+        "SOP-04-1"
+      ]
+    },
+    {
+      "id": "H-232",
+      "intent_group": "multi_evidence-022",
+      "query": "P007 是否还在保怎样算，壳体裂纹需要哪些订单资料？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "SOP-04-2",
+        "MAN-P007-3",
+        "MAN-P005-3",
+        "MAN-P002-3",
+        "MAN-P007-2",
+        "TRB-P007-1"
+      ]
+    }
+  ],
+  "scope": "retrieval only; labels unreviewed; final answers, abstention, live tool safety and live API latency unscored"
+}

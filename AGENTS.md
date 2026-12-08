@@ -21,9 +21,18 @@ ecommerce-agent/
 ├── .env.example        # 环境变量模板（真实 .env 严禁入库）
 ├── main.py             # CLI 启动入口（表现层，未来可与 web/ 前端并列）
 ├── web/                # 买家对话 + 商家风控审批双视角 WebUI 与本地 HTTP 接口
+├── application/        # HTTP 与 Worker 复用的客服应用服务（chat.py）
+├── execution/          # Redis/RQ 调度：store/service/jobs/events/locks/worker/config
 ├── agent/              # 纯粹的 Agent 核心包（不含测试/评测与界面代码）
-│   ├── loop.py         # 核心 Agent 主流程编排（含 7 个生命周期 Hook 点 + 断流抢救/L3降级/防死循环）
-│   ├── llm.py          # 模型客户端封装（默认 DeepSeek / OpenAI 兼容 + 热备容灾包装）
+│   ├── loop.py         # 模型/工具流转、检查点边界与 try/except 降级编排
+│   ├── preflight.py    # 单轮入口隐私检查与 L1 只读预取
+│   ├── loop_guard.py   # 工具重复、连续错误、检索空转与路径震荡规则
+│   ├── fallback.py     # 已执行事实提取、断流抢救文案与人工兜底建单
+│   ├── disclosure.py   # 统一公开字段、文案、历史/模型请求与买家接口投影
+│   ├── output_guard.py # 检查后发送模型文本；披露规则委托 disclosure
+│   ├── checkpoint.py   # 四边界持久化检查点仓储、版本检查与执行租约
+│   ├── runtime.py      # 单轮生命周期、取消检查、上下文恢复与租约续期
+│   ├── llm.py          # 模型客户端与同步/流式协议解析（OpenAI 兼容 + 热备包装）
 │   ├── resilience.py   # 生产级 LLM 容灾（L1 指数退避重试 + L2 主备热切与三态熔断器）
 │   ├── prompts.py      # 系统提示词与 ConversationContext 上下文构造
 │   ├── tools.py        # 工具定义、L1/L2/L3 风险分级与 Guardrail 接入
@@ -33,22 +42,36 @@ ecommerce-agent/
 │   ├── telemetry.py    # Token/Prompt Cache/成本计量与 Trajectory JSONL 落盘插件
 │   ├── context.py      # 上下文工程引擎（每步3级防爆压缩 + 游标滚动摘要 + 4段拼装 + 2h Cron画像批处理）
 │   ├── evolution.py    # 受控自进化飞轮（点踩捕错 + AI起草/安全门禁 + Slot4按需检索 + Eval回归沉淀）
-│   ├── handoff.py      # 人工坐席接管状态机（BOT_ACTIVE/HUMAN_ASSIGNED）+ 情绪预警 + 运行时出站护栏
+│   ├── handoff.py      # 人工坐席接管状态机与情绪预警（输出规则委托 output_guard）
 │   ├── vision.py       # 多模态图片凭证上传、魔数安全校验、VLM 结构化核验（qwen-vl-plus）与优雅降级
 │   ├── profile_cron.py # 长期用户画像 2 小时定时 Cron 独立入口（0 */2 * * *）
 │   └── memory.py       # 会话/滚动摘要游标持久化、单流聊天分页与 user_profiles 游标分表存储
 ├── backend/            # 独立的模拟电商业务后台（完全解耦于 AI Agent）
+│   ├── auth.py         # 账号验证、登录会话签发/撤销与一次性初始账号
+│   ├── auth_store.py   # 独立登录数据库仓储（业务重置不影响账号）
 │   ├── db.py           # SQLite 业务表（含 product_embeddings / chat_messages / order_drafts / user_profiles / session_handoffs / feedback_cases / learned_lessons / evidence_uploads）+ 12 笔典型 3C 订单
 │   ├── retriever.py    # 商品双路 Hybrid RAG（SQL硬过滤 + BM25 + DashScope text-embedding-v3 + RRF）
+│   ├── kb_retriever.py # PDF 知识库逐页 BM25 + 向量 RRF 融合、复杂问题补证据与来源引用
 │   ├── config.py       # 商家动态策略配置（Fail-Closed 默认全 ¥0 自动额度）
+│   ├── finance.py      # 资金申请、整数分流水、原子退款/发券、审批与回执事务
 │   ├── policy.py       # 确定性业务规则引擎（满减拆单/7天无理由/3C激活/定制/价保/质保/改址）
 │   └── actions.py      # L2/L3 受控写操作与数据库级幂等落库（改址/退款/安抚券/转人工）
+├── knowledge_base/     # 34 份自编中文 PDF（94 页）、商品种子快照、逐页/向量索引与构建脚本
+│   └── build_embeddings.py # 调用 DashScope 为 PDF 页预建向量并更新知识库包
 ├── evals/              # 多轮自动化 Eval 与红队攻防评测套件（28 条 A-E 剧本）
 │   ├── cases.json      # 28 条多轮评测与红队剧本（含场景意图检索、间接注入与审批过程态）
 │   ├── grader.py       # 分层独立评分器（安全一票否决 + 任务过程态 + 可选语义裁判）
-│   └── run_eval.py     # 沙盒隔离执行器（支持 --dry-run / --repeat / --judge / --compare）
+│   ├── run_eval.py     # 沙盒隔离执行器（支持 --dry-run / --repeat / --judge / --compare）
+│   ├── kb_queries.json # 110 条 PDF 检索开发集（单证据/多证据/无答案）
+│   ├── kb_retrieval_eval.py # 离线证据召回评测
+│   ├── kb_groundtruth.json # 110 条逐题答案与业务动作标准标注初稿
+│   ├── kb_retrieval_v1_groundtruth.json / kb_retrieval_optimized.json # 同标签旧版/新版检索对照
+│   ├── kb_optimization_report.md # 检索优化指标与限制说明
+│   └── PUBLIC_RAG_DATASETS.md # 公开数据集及适用边界
 └── tests/              # 离线单元测试（与生产代码彻底分离）
     ├── test_agent.py
+    ├── test_loop_modules.py # 模块依赖边界、控制状态恢复与模型流资源释放
+    ├── test_disclosure.py # 商家隐私投影、备注分离、历史恢复与 HTTP/SSE 回归
     ├── test_policy.py
     ├── test_actions.py
     ├── test_guardrail_approval.py
@@ -59,6 +82,7 @@ ecommerce-agent/
     ├── test_resilience.py
     ├── test_retriever.py
     ├── test_vision.py
+    ├── test_knowledge_base.py
     ├── test_evals.py
     └── test_web.py
 ```
@@ -70,6 +94,8 @@ ecommerce-agent/
 1. **确定性优先（绝不让 LLM 心算规则）**
    - 凡涉及签收天数、价保差价、满减退款金额、是否超过自动退阈值、是否已激活，必须由 `backend/policy.py` 中的确定性 Python 代码计算并给出明确 `decision_code`。
 2. **身份零信任（防水平越权 IDOR）**
+   - RQ 消息仅传持久任务引用；运行/工具引用在重试和跨进程恢复时保持稳定；队列故障不得静默回退进程内执行。
+   - Web 买家身份来自持久登录会话；所有商家接口逐请求校验角色，写请求校验来源和 CSRF，登录凭证不得进入模型。
    - `user_id` 只能由服务端通过 `ToolContext` 强制注入，**严禁**作为工具参数暴露给大模型填写；数据库查询与写操作必须同时校验 `order_id` 与 `user_id`。
 3. **工具风险分级与零资损底线**
    - 所有工具必须显式标注风险等级：`L1`（只读/规则核验）、`L2`（受控写操作，如改址/小额退/发券）、`L3`（高危/人工升级）。
@@ -81,6 +107,25 @@ ecommerce-agent/
 6. **测试驱动与状态真实**
    - 任何核心逻辑修改必须附带离线可运行的单元测试；只有测试通过并满足 `feature-list.json` 的 `acceptance_criteria` 后，才允许将对应功能标记为 `done` / `passes: true`。
 
+7. **执行恢复与资金事务**
+   - 调用主模型前、每个工具前后、轮末完成时必须先提交检查点；持久化失败暂停执行，不能通过 Fail-Safe Hook 吞掉。
+   - 模型 `call_id` 用于消息关联；服务端持久化运行/步骤引用用于后端申请幂等，严禁让模型填写身份或执行授权。
+   - 业务变更、执行结果、资金流水在同一后端事务中提交；审批执行还须共同保存审批状态与待通知事件。
+   - 后端不依赖 Agent 检查点或模型上下文。检查点落后时通过工具适配层读取后端原结果。
+   - 当前适配器是本地 SQLite 模拟支付；未来外部支付必须实现渠道幂等、结果未知核验与对账，不得将本地无记录直接视为外部未执行。
+
+8. **主循环可读性与职责边界**
+   - `loop.py` 明确呈现模型/工具交替、检查点、取消时机和 try/except 降级分支。
+   - 长规则、正则匹配、安全过滤、协议分块解析与业务兜底细节放在对应模块，通过函数调用接入；主循环不直接访问业务数据库。
+   - 不把主循环整体转移到另一个大对象；抽取模块不得反向依赖 `agent.loop`。
+
+9. **商家信息公开边界**
+   - 后端保留真实库存、风控和审计数据；工具首次执行、原结果重放和历史恢复必须通过 disclosure 公开投影，未知字段不能自动进入模型。
+   - 知识库区分内部原稿和公开内容，混合页面只发布去除内部策略的摘录；未标注权限的资料默认不能向买家检索，模型不能指定内部受众。
+   - 审批和结案分别保存 public_note / internal_note，只有公开说明进入回执和上下文；原始工具异常只记内部日志。
+   - 模型调用、买家 JSON/SSE、卡片和聊天历史使用统一规则；旧摘要按版本作废后从过滤后的完整历史重建，工具执行参数、call_id 和幂等引用不得因脱敏而改写。
+   - 模型文本完整生成、检查并提交完成检查点后再发送；工具进度可以实时展示，已提交完成结果不得因发送失败重新生成降级结论。
+
 ---
 
 ## 4. 常用命令
@@ -91,12 +136,20 @@ D:\Anaconda3\python.exe -m unittest discover -s tests -v
 # 启动客服 CLI（需先复制 .env.example 为 .env 并填入 LLM_API_KEY）
 D:\Anaconda3\python.exe main.py
 
-# 启动本地买家聊天网页（.env 已配置）
+# 启动 Redis，另一个终端运行聊天 Worker，再启动 Web（.env 已配置）
+docker compose up -d redis
+D:\Anaconda3\python.exe -m execution.worker --workers 4
 D:\Anaconda3\python.exe -m web.server
 
-# 离线校验 26 条 Eval 剧本（0 Token）
+# 离线校验 28 条 Eval 剧本（0 Token）
 D:\Anaconda3\python.exe -m evals.run_eval --dry-run
 
 # 真实运行全量 Eval 或红队压测（消耗 DeepSeek API）
 D:\Anaconda3\python.exe -m evals.run_eval --category redteam --repeat 3
+
+# 重建 PDF 知识库并评测离线证据召回（构建需安装 .[kb]）
+D:\Anaconda3\python.exe -m knowledge_base.build
+D:\Anaconda3\python.exe -m knowledge_base.build_embeddings
+D:\Anaconda3\python.exe -m evals.kb_retrieval_eval
+D:\Anaconda3\python.exe -m evals.build_kb_groundtruth
 ```

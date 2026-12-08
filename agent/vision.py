@@ -341,6 +341,13 @@ def format_evidence_for_context(record: dict[str, Any], note: str = "") -> str:
     return "；".join(parts)
 
 
+def evidence_owner(filename: str, db_path: Path = db.DEFAULT_DB_PATH) -> str | None:
+    """下载凭证时验证所属买家；文件名本身不代表访问授权。"""
+    with db.get_connection(db_path) as conn:
+        row = conn.execute('SELECT user_id FROM evidence_uploads WHERE filename=?', (filename,)).fetchone()
+        return row['user_id'] if row else None
+
+
 def list_evidence_uploads(
     db_path: Path = db.DEFAULT_DB_PATH,
     user_id: str | None = None,

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>
+      商家工作台 · 极客数码
+    </title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/auth.css">
+    <script type="module" src="/merchant.js">
+    </script>
+  </head>
+  <body class="merchant-layout">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">
+            G
+            <span>
+              ·
+            </span>
+          </div>
+          <div>
+            <strong>
+              极客数码
+            </strong>
+            <small>
+              商家工作台
+            </small>
+          </div>
+        </div>
+        <div class="sidebar-section">
+          <p class="eyebrow">
+            商家工作台
+          </p>
+          <label class="eyebrow" for="buyer-select">
+            查看买家会话
+          </label>
+          <select id="buyer-select" aria-label="查看买家会话">
+          </select>
+          <button type="button" id="reset-demo-btn" class="reset-btn">
+            ↺ 重置演示业务数据
+          </button>
+        </div>
+        <div class="sidebar-bottom">
+          <p class="account-note">
+            极客数码官方旗舰店
+          </p>
+        </div>
+      </aside>
+      <main class="workspace">
+        <header class="topbar">
+          <div class="breadcrumb">
+            商家工作台
+          </div>
+          <div class="identity-actions">
+            <div class="user-pill">
+              <span class="avatar" id="top-avatar">
+                商
+              </span>
+              <span id="top-user">
+                加载中
+              </span>
+            </div>
+            <button type="button" id="logout-button" class="logout-button">
+              退出登录
+            </button>
+          </div>
+        </header>
+        <div class="chat-layout">
+          <aside class="merchant-panel" aria-label="商家运营与风控后台">
+            <div class="merchant-header">
+              <div>
+                <p class="eyebrow merchant-eyebrow">
+                  MERCHANT OPS CONSOLE
+                </p>
+                <h2>
+                  商家风控与审批后台
+                </h2>
+              </div>
+              <button type="button" id="refresh-merchant-btn" class="icon-btn" title="刷新后台数据">
+                ↻
+              </button>
+            </div>
+            <div class="kpi-strip" aria-label="实时观测指标">
+              <div class="kpi-box">
+                <small>
+                  待审批
+                </small>
+                <strong id="kpi-pending">
+                  0
+                </strong>
+              </div>
+              <div class="kpi-box">
+                <small>
+                  对话轮次
+                </small>
+                <strong id="kpi-turns">
+                  0
+                </strong>
+              </div>
+              <div class="kpi-box">
+                <small>
+                  Cache命中
+                </small>
+                <strong id="kpi-cache">
+                  0%
+                </strong>
+              </div>
+              <div class="kpi-box">
+                <small>
+                  累计成本
+                </small>
+                <strong id="kpi-cost">
+                  ¥0.00
+                </strong>
+              </div>
+            </div>
+            <div class="merchant-tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-tab="approvals" role="tab">
+                审批队列
+                <span class="badge" id="pending-badge" hidden>
+                  0
+                </span>
+              </button>
+              <button type="button" class="tab-btn" data-tab="handoff" role="tab">
+                人工接管
+                <span class="badge" id="handoff-badge" hidden>
+                  0
+                </span>
+              </button>
+              <button type="button" class="tab-btn" data-tab="evolution" role="tab">
+                进化评测
+                <span class="badge" id="badcase-badge" hidden>
+                  0
+                </span>
+              </button>
+              <button type="button" class="tab-btn" data-tab="config" role="tab">
+                放权额度
+              </button>
+              <button type="button" class="tab-btn" data-tab="trajectories" role="tab">
+                轨迹日志
+              </button>
+              <button type="button" class="tab-btn" data-tab="memory" role="tab">
+                记忆画像
+              </button>
+            </div>
+            <p class="merchant-toast" id="merchant-toast" hidden>
+            </p>
+            <!-- Tab 1: 审批队列 -->
+            <div class="tab-pane active" id="pane-approvals">
+              <div id="approvals-list" class="scroll-list">
+              </div>
+            </div>
+            <!-- Tab 1b: 人工坐席接管台（BOT_ACTIVE <-> HUMAN_ASSIGNED） -->
+            <div class="tab-pane" id="pane-handoff">
+              <div class="scroll-list">
+                <div class="handoff-control-box" id="handoff-control-box">
+                  <div class="card-top">
+                    <strong id="handoff-current-title">
+                      当前买家：加载中
+                    </strong>
+                    <span class="sentiment-pill normal" id="handoff-sentiment-pill">
+                      情绪正常
+                    </span>
+                  </div>
+                  <div class="meta-line" id="handoff-mode-desc">
+                    当前由 AI 自动接待
+                  </div>
+                  <div id="handoff-takeover-actions" style="margin-top:8px;">
+                    <button type="button" id="handoff-takeover-btn" class="approve-btn">
+                      👨‍💼 接入人工对话（AI 静默）
+                    </button>
+                  </div>
+                  <div id="handoff-reply-panel" hidden>
+                    <textarea id="human-reply-input" class="handoff-reply-box" rows="2" placeholder="以人工专员身份回复买家（Enter 发送）…">
+                    </textarea>
+                    <div class="btn-row">
+                      <button type="button" id="human-reply-send-btn" class="approve-btn">
+                        发送人工回复
+                      </button>
+                    </div>
+                    <input type="text" id="human-release-note" class="note-input" style="margin-top:8px;" placeholder="给买家的结案说明（可选）">
+                    <input type="text" id="human-release-internal-note" class="note-input" style="margin-top:8px;" placeholder="内部处理备注（买家及客服模型不可见）">
+                    <button type="button" id="human-release-btn" class="reject-btn" style="margin-top:6px;width:100%;">
+                      ✓ 完结工单并交还 AI
+                    </button>
+                  </div>
+                </div>
+                <div id="merchant-conversation" class="merchant-conversation" aria-label="当前买家最近对话">
+                </div>
+                <div class="section-label">
+                  待接入与历史人工升级工单（ESC-*）
+                </div>
+                <div id="handoff-queue-list">
+                </div>
+                <div class="section-label" style="margin-top:12px;">
+                  买家上传的图片凭证（VLM 核验留档）
+                </div>
+                <div id="handoff-evidence-list">
+                </div>
+              </div>
+            </div>
+            <!-- Tab 2: 线上反馈自进化与 Eval 沉淀 -->
+            <div class="tab-pane" id="pane-evolution">
+              <div id="evolution-panel" class="scroll-list">
+              </div>
+            </div>
+            <!-- Tab 2: 动态放权配置 -->
+            <div class="tab-pane" id="pane-config">
+              <form id="policy-form" class="policy-form">
+                <div class="field">
+                  <label for="cfg-refund">
+                    自动退货退款额度（¥）
+                  </label>
+                  <input id="cfg-refund" type="number" min="0" step="10" value="0">
+                  <small>
+                    默认 ¥0（Fail-Closed）：所有退货退款均需人工审批
+                  </small>
+                </div>
+                <div class="field">
+                  <label for="cfg-pp">
+                    自动 7 天价保额度（¥）
+                  </label>
+                  <input id="cfg-pp" type="number" min="0" step="10" value="0">
+                  <small>
+                    例如设为 ¥100 后，ORD-1002 差价 ¥100 可免审自动退
+                  </small>
+                </div>
+                <div class="field">
+                  <label for="cfg-coupon">
+                    自动安抚优惠券额度（¥）
+                  </label>
+                  <input id="cfg-coupon" type="number" min="0" step="5" value="0">
+                  <small>
+                    数据库硬约束：每笔订单限领 1 张安抚券
+                  </small>
+                </div>
+                <label class="checkbox-row">
+                  <input id="cfg-high-risk" type="checkbox" checked>
+                  <span>
+                    高风险账号无视额度，始终强制人工审核（且对买家脱敏）
+                  </span>
+                </label>
+                <button type="submit" class="primary-btn">
+                  保存策略配置（即时生效）
+                </button>
+              </form>
+            </div>
+            <!-- Tab 3: Trajectory 轨迹与成本 -->
+            <div class="tab-pane" id="pane-trajectories">
+              <div id="trajectories-list" class="scroll-list">
+              </div>
+            </div>
+            <!-- Tab 4: 滚动压缩摘要与长期用户画像 -->
+            <div class="tab-pane" id="pane-memory">
+              <div id="memory-panel" class="scroll-list">
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

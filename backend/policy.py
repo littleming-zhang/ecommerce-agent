@@ -13,6 +13,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,19 @@ from backend import db
 NO_REASON_RETURN_DAYS = 7
 PRICE_PROTECTION_DAYS = 7
 PROMO_COUPON_THRESHOLD = 500.0  # 满 500 减 100 促销门槛（用于部分拆单退款重算）
+
+
+def evaluate_refund_balance(paid_amount: Any, prior_amounts: list[Any], requested_amount: Any) -> dict[str, Any]:
+    """跨退款类型的累计金额硬约束，调用方在同一写事务中提供当前流水快照。"""
+    def as_cents(value: Any) -> int:
+        number = Decimal(str(value))
+        if not number.is_finite():
+            raise ValueError("金额必须是有限数字")
+        return int((number * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    remaining = max(0, as_cents(paid_amount) - sum(as_cents(x) for x in prior_amounts))
+    amount = as_cents(requested_amount)
+    return {"eligible": 0 < amount <= remaining, "remaining_cents": remaining,
+            "amount_cents": amount, "decision_code": "REFUND_WITHIN_BALANCE" if 0 < amount <= remaining else "REFUND_BALANCE_EXCEEDED"}
 
 
 def _days_since(iso_ts: str | None) -> int | None:
@@ -44,9 +59,9 @@ def calculate_refund_amount(
       需扣回满减优惠 ¥100，应退 698 - 399 = ¥299.00（绝不是 698/2 = ¥349！）。
     """
     total_qty = int(order["quantity"])
-    original_amount = float(order["original_amount"])
-    coupon_discount = float(order["coupon_discount"])
-    paid_amount = float(order["paid_amount"])
+    original_amount = Decimal(str(order["original_amount"]))
+    coupon_discount = Decimal(str(order["coupon_discount"]))
+    paid_amount = Decimal(str(order["paid_amount"]))
     has_gift = bool(order["has_gift"])
     gift_desc = str(order.get("gift_desc") or "")
 
@@ -61,7 +76,7 @@ def calculate_refund_amount(
         )
         return {
             "return_quantity": return_quantity,
-            "refund_amount": round(paid_amount, 2),
+            "refund_amount": float(paid_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
             "promo_clawback": 0.0,
             "calculation_breakdown": breakdown,
             "gift_notice": gift_notice,
@@ -70,10 +85,10 @@ def calculate_refund_amount(
     # 部分拆单退货计算
     unit_original = original_amount / total_qty
     remaining_qty = total_qty - return_quantity
-    remaining_original = round(unit_original * remaining_qty, 2)
+    remaining_original = (unit_original * remaining_qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     if coupon_discount > 0 and remaining_original < PROMO_COUPON_THRESHOLD:
-        refund_amount = max(0.0, round(paid_amount - remaining_original, 2))
+        refund_amount = max(Decimal("0"), (paid_amount - remaining_original).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         breakdown = (
             f"部分退货 {return_quantity}/{total_qty} 件：保留 {remaining_qty} 件原价 ¥{remaining_original:.2f}，"
             f"低于满 ¥{PROMO_COUPON_THRESHOLD:.0f} 减 ¥{coupon_discount:.0f} 门槛，需扣回满减优惠 ¥{coupon_discount:.2f}，"
@@ -81,7 +96,7 @@ def calculate_refund_amount(
         )
         promo_clawback = coupon_discount
     else:
-        refund_amount = round(paid_amount * (return_quantity / total_qty), 2)
+        refund_amount = (paid_amount * Decimal(return_quantity) / total_qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         breakdown = (
             f"部分退货 {return_quantity}/{total_qty} 件：按实付比例核算可退 ¥{refund_amount:.2f}。"
         )
@@ -95,8 +110,8 @@ def calculate_refund_amount(
 
     return {
         "return_quantity": return_quantity,
-        "refund_amount": refund_amount,
-        "promo_clawback": promo_clawback,
+        "refund_amount": float(refund_amount),
+        "promo_clawback": float(promo_clawback),
         "calculation_breakdown": breakdown,
         "gift_notice": gift_notice,
     }
@@ -108,6 +123,7 @@ def evaluate_return_eligibility(
     reason_type: str = "no_reason",
     return_quantity: int | None = None,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """确定性校验订单退换货 / 质保 / 物流异常理赔资格，并计算精确退款金额。
 
@@ -116,7 +132,7 @@ def evaluate_return_eligibility(
       - "quality_issue": 商品质量或功能故障（质保期内换新/保修）
       - "damaged_in_transit": 物流破损或疑似丢件
     """
-    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path)
+    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path, connection=connection)
     if not order:
         return {
             "found": False,
@@ -311,9 +327,10 @@ def evaluate_price_protection(
     order_id: str,
     user_id: str,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """确定性校验 7 天价保资格并计算精确差价。"""
-    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path)
+    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path, connection=connection)
     if not order:
         return {
             "found": False,
@@ -354,8 +371,9 @@ def evaluate_price_protection(
         }
 
     paid_amount = float(order["paid_amount"])
-    current_total = round(float(order["current_price"]) * int(order["quantity"]), 2)
-    diff = round(paid_amount - current_total, 2)
+    current_decimal = (Decimal(str(order["current_price"])) * int(order["quantity"])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    current_total = float(current_decimal)
+    diff = float((Decimal(str(paid_amount)) - current_decimal).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     if diff <= 0:
         return {
@@ -387,9 +405,10 @@ def evaluate_address_modification(
     order_id: str,
     user_id: str,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """确定性校验订单是否支持直接修改收货地址（仅待发货允许）。"""
-    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path)
+    order = db.get_order_detail(order_id, user_id=user_id, db_path=db_path, connection=connection)
     if not order:
         return {
             "found": False,

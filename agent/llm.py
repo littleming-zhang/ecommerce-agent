@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Callable
 
 from dotenv import load_dotenv
 from openai import OpenAI
 
 from agent.resilience import ResilientLLMClient
+from agent.disclosure import public_model_request
 
 
 def create_llm_client() -> tuple[Any, str]:
@@ -57,3 +59,59 @@ def create_llm_client() -> tuple[Any, str]:
         max_delay=2.0,
     )
     return resilient, model
+
+
+def request_model(
+    client: Any,
+    request: dict[str, Any],
+    *,
+    streaming: bool = False,
+    on_text_delta: Callable[[str], None] | None = None,
+    check_cancelled: Callable[[], None] | None = None,
+) -> tuple[Any, Any]:
+    """统一同步/流式协议；完整收齐工具参数后返回，异常或取消时关闭流。
+
+    取消策略由调用方注入，本模块只在读取流时调用检查函数。
+    """
+    request = public_model_request(request)
+    if not streaming:
+        resp = client.chat.completions.create(**request)
+        return resp.choices[0].message, resp
+    stream = client.chat.completions.create(
+        **request, stream=True, stream_options={"include_usage": True})
+    parts: list[str] = []
+    calls: dict[int, dict[str, str]] = {}
+    usage = None
+    try:
+        for chunk in stream:
+            if check_cancelled is not None:
+                check_cancelled()
+            if getattr(chunk, "usage", None) is not None:
+                usage = chunk
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                continue
+            delta = choices[0].delta
+            piece = getattr(delta, "content", None)
+            if piece:
+                parts.append(piece)
+                if on_text_delta:
+                    on_text_delta(piece)
+            for tc in getattr(delta, "tool_calls", None) or []:
+                slot = calls.setdefault(int(getattr(tc, "index", 0) or 0),
+                                        {"id": "", "name": "", "arguments": ""})
+                if getattr(tc, "id", None):
+                    slot["id"] += tc.id
+                fn = getattr(tc, "function", None)
+                if fn is not None:
+                    slot["name"] += getattr(fn, "name", None) or ""
+                    slot["arguments"] += getattr(fn, "arguments", None) or ""
+    finally:
+        close = getattr(stream, "close", None)
+        if close is not None:
+            close()
+    tool_calls = [SimpleNamespace(
+        id=s["id"] or f"call_rebuilt_{i}",
+        function=SimpleNamespace(name=s["name"], arguments=s["arguments"] or "{}"))
+        for i, s in sorted(calls.items()) if s["name"]]
+    return SimpleNamespace(content="".join(parts), tool_calls=tool_calls), usage

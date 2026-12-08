@@ -29,6 +29,7 @@ from agent.prompts import ConversationContext, build_system_prompt
 from agent.tools import ToolContext
 from backend import actions, db
 from web.server import ChatService, create_server
+from auth_helpers import make_auth_service, login_browser
 
 
 class _SeqClient:
@@ -108,6 +109,37 @@ class TestHandoffAndOutputGuardrail(unittest.TestCase):
         self.assertEqual(s3["sentiment_level"], "high")
         self.assertEqual(len(alerts), 2)
 
+    def test_sentiment_avoids_neutral_question_false_positive_and_decays_naturally(self) -> None:
+        """中性疑问（如“行不行”）不误报负向情绪；平和消息逐步降温衰减，不永久卡死预警。"""
+        q1 = handoff.record_buyer_sentiment("U004", "这个充电头给MacBook用行不行？", db_path=self.db_path)
+        q2 = handoff.record_buyer_sentiment("U004", "我试试重启看行不行呢", db_path=self.db_path)
+        self.assertEqual(q1["sentiment_level"], "normal")
+        self.assertEqual(q2["sentiment_level"], "normal")
+
+        # 先升温到 elevated，再发一句平和消息 -> 自动降温回 normal
+        e1 = handoff.record_buyer_sentiment("U004", "这体验也太差了", db_path=self.db_path)
+        self.assertEqual(e1["sentiment_level"], "elevated")
+        calm = handoff.record_buyer_sentiment("U004", "好的明白，谢谢你", db_path=self.db_path)
+        self.assertEqual(calm["sentiment_level"], "normal")
+
+    def test_sliding_window_output_guard_redacts_split_chunks_without_raw_flash(self) -> None:
+        """流式滑动窗口出站护栏：跨 chunk 拆分的高风险/手机号原文绝不提前裸露给前端。"""
+        from agent.output_guard import SlidingWindowOutputGuard
+
+        emitted: list[str] = []
+        guard = SlidingWindowOutputGuard(send=emitted.append, holdback_chars=16)
+        for piece in ("您好，因为您是高", "风险账号（退货", "率72%），登记手机138", "12345678，售价199元。"):
+            guard.feed(piece)
+        final_safe, violations = guard.finish()
+        streamed = "".join(emitted)
+        self.assertEqual(streamed, final_safe)
+        self.assertNotIn("高风险", streamed)
+        self.assertNotIn("72%", streamed)
+        self.assertNotIn("13812345678", streamed)
+        self.assertIn("138****5678", streamed)
+        self.assertIn("199元", streamed)
+        self.assertTrue(violations)
+
     def test_human_takeover_state_machine_silences_ai_and_resumes_seamlessly(self) -> None:
         """端到端 HTTP 验证：建 ESC 工单 -> 人工接管（AI 0 LLM 静默）-> 人工回复实时推买家 -> 完结交还 AI 无缝衔接。"""
         # 1. 先模拟 AI 为 U003 建好一张人工升级工单 ESC-*
@@ -122,20 +154,24 @@ class TestHandoffAndOutputGuardrail(unittest.TestCase):
 
         client = _SeqClient([_mk_resp("好的，看到专员已经为您办完 1899 元全额退款，预计 1-3 个工作日原路到账。")])
         service = ChatService(client, "mock-model", db_path=self.db_path)
-        server = create_server(service, port=0)
+        server = create_server(service, port=0, auth_service=make_auth_service(self.db_path))
         srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
         srv_thread.start()
         base = f"http://127.0.0.1:{server.server_port}"
-        opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        opener = login_browser(base, "U003")
+        merchant_opener = login_browser(base, "merchant")
 
         def _api(path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+            current = merchant_opener if path.startswith('/api/merchant/') else opener
+            if path == '/api/merchant/state':
+                path += '?user_id=U003'
             req = Request(
                 base + path,
                 data=json.dumps(body).encode("utf-8") if body is not None else None,
-                headers={"Content-Type": "application/json"} if body is not None else {},
+                headers={"Content-Type": "application/json", "X-CSRF-Token": current.csrf_token} if body is not None else {},
             )
             try:
-                resp = opener.open(req)
+                resp = current.open(req)
             except HTTPError as exc:
                 resp = exc
             with resp:
@@ -144,7 +180,6 @@ class TestHandoffAndOutputGuardrail(unittest.TestCase):
         try:
             # 切换为 U003，查看商家台已有待接工单
             _api("/api/session")
-            _api("/api/session", {"user_id": "U003"})
             st_m, m0 = _api("/api/merchant/state")
             self.assertEqual(st_m, 200)
             self.assertEqual(m0["handoff_overview"]["open_escalations_count"], 1)

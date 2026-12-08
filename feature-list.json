@@ -2,7 +2,7 @@
   "project": "ecommerce-agent",
   "description": "3C 电商智能客服 Agent：从单文件 loop.py 起步，按 DESIGN.md 蓝图逐个长出完整生产级能力",
   "version": "0.2.0",
-  "updated_at": "2026-12-01",
+  "updated_at": "2026-12-03",
   "features": [
     {
       "id": "F-000",
@@ -219,6 +219,377 @@
         "tests/test_web.py",
         "PORTFOLIO_DELIVERY.md"
       ]
+    },
+    {
+      "id": "F-009",
+      "milestone": "M4",
+      "title": "PDF 售后与商品知识库及检索开发集",
+      "description": "基于隔离 SQLite 商品种子，自编 34 份可检索中文 PDF，覆盖 8 款商品、售后 SOP、活动和物流；逐页抽取证据索引并接入 Agent L1 检索工具，提供 110 条标注问题与离线召回基线。",
+      "depends_on": [
+        "F-003",
+        "F-007"
+      ],
+      "acceptance_criteria": [
+        "34 份 PDF 共 94 页可正常显示中文并抽取文字，索引/清单覆盖全部 8 款商品且标注自编模拟来源",
+        "Agent 可调用 L1 知识库工具返回原文页码引用，不暴露 user_id，也不以 PDF 代替实时价格库存或订单规则工具",
+        "110 条单证据/多证据/无答案问题有有效证据标注，可复现离线召回基线；全量单元测试和现有交易 Eval dry-run 通过"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "knowledge_base/source_data.py",
+        "knowledge_base/build.py",
+        "knowledge_base/pdfs/",
+        "knowledge_base/index/manifest.json",
+        "knowledge_base/index/chunks.jsonl",
+        "knowledge_base/catalog/products_seed_snapshot.json",
+        "backend/kb_retriever.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "evals/kb_queries.json",
+        "evals/kb_retrieval_eval.py",
+        "evals/kb_retrieval_baseline.json",
+        "tests/test_knowledge_base.py"
+      ]
+    },
+    {
+      "id": "F-010",
+      "milestone": "M4",
+      "title": "PDF RAG 问答 Ground Truth 标注初稿与公开基准索引",
+      "description": "为 110 条 PDF RAG 开发问题建立逐题证据组、参考答案、必需事实、业务工具、金额和越权断言；附 MIRACL、RAGBench、MultiHop-RAG、CRAG 官方数据源与适用边界。标注来源为助手整理，明确待业务负责人复核。",
+      "depends_on": [
+        "F-009"
+      ],
+      "acceptance_criteria": [
+        "110 条问题均有非空语义参考答案和行为标签，102 条可回答题映射到存在的 PDF 证据页，8 条无答案/工具路由题有明确处理方式",
+        "订单金额与跨账号样本含测试身份、必要业务工具及安全断言；数据集记录来源哈希与待业务复核状态",
+        "公开基准链接指向原发布方并说明与本店语料不能直接混用；全量离线测试和现有交易 Eval dry-run 通过"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "evals/kb_reference_answers.py",
+        "evals/build_kb_groundtruth.py",
+        "evals/kb_groundtruth.json",
+        "evals/PUBLIC_RAG_DATASETS.md",
+        "tests/test_kb_groundtruth.py",
+        "knowledge_base/build.py",
+        "knowledge_base/knowledge_base_bundle.zip"
+      ]
+    },
+    {
+      "id": "F-011",
+      "milestone": "M4",
+      "title": "PDF RAG 混合检索与多证据优化",
+      "description": "基于同一份待复核 ground truth 对旧版 BM25 与新版 PDF BM25+DashScope 向量 RRF 做可复现对照；复杂问句补充子问题证据，向量故障回退词法检索，修复库存查询误把缺货商品当作不存在。",
+      "depends_on": [
+        "F-009",
+        "F-010"
+      ],
+      "acceptance_criteria": [
+        "同一份证据组上新版单证据 Recall@3 高于旧版，且多证据完整召回不退步；报告明确是开发集检索指标",
+        "PDF 向量索引按源文本哈希校验，API 故障时可离线回退 BM25；工具输出保持在上下文预算内",
+        "实时库存问题能保留精确匹配的缺货商品；全量离线测试、原有交易 Eval dry-run 与真实模型烟测通过"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/kb_retriever.py",
+        "knowledge_base/build_embeddings.py",
+        "knowledge_base/index/embeddings.json",
+        "evals/build_kb_query_embeddings.py",
+        "evals/kb_query_embeddings.json",
+        "evals/kb_retrieval_eval.py",
+        "evals/kb_retrieval_v1_groundtruth.json",
+        "evals/kb_retrieval_optimized.json",
+        "evals/kb_optimization_report.md",
+        "evals/kb_negative_smoke.py",
+        "agent/tools.py",
+        "agent/prompts.py",
+        "tests/test_kb_retrieval_comparison.py",
+        "tests/test_knowledge_base.py"
+      ]
+    },
+    {
+      "id": "F-012",
+      "milestone": "M4",
+      "title": "RAG 标注候选题与人工复核队列",
+      "description": "基于现有模拟 PDF 和开发集事实生成 300 种新问法、150 个意图组的可追溯标注初稿；明确其非真实买家独立冻结集，全部等待业务负责人复核。",
+      "depends_on": [
+        "F-010"
+      ],
+      "acceptance_criteria": [
+        "300 道问法覆盖单证据、多证据、无答案或拒绝、实时工具路由四类，问题与既有 110 道开发题不完全重复",
+        "可回答题指向存在的 PDF 证据页，实时题含工具与必要的订单身份或资金断言，全部标记为未复核且不可直接用于上线评分",
+        "提供复核说明；全量离线单元测试和现有交易 Eval dry-run 通过"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "evals/build_kb_annotation_candidates.py",
+        "evals/kb_annotation_candidates.json",
+        "evals/KB_ANNOTATION_REVIEW.md",
+        "tests/test_kb_annotation_candidates.py"
+      ]
+    },
+    {
+      "id": "F-013",
+      "milestone": "M4",
+      "title": "RAG 候选题诊断、混合检索优化与沙盒真实回放",
+      "description": "在待复核模拟题上分开评测证据召回与真实对话；清理 PDF 检索噪音、补充同义表达、纠正错误商品筛选并增加只读预取与跨账号预拦截。报告明确不可用作正式上线证明。",
+      "depends_on": [
+        "F-011",
+        "F-012"
+      ],
+      "acceptance_criteria": [
+        "同一最终候选标签上混合检索优于 BM25，单证据 Recall@5 至少 95%、多证据完整召回@6 至少 90%；分母与标签修订记录可复现",
+        "真实模型沙盒回放覆盖知识、无答案/拒绝及实时工具题，逐题保留工具、回复与资金终态；报告如实记录未达标项与数据集同源限制",
+        "跨账号隐私请求在服务端先拦截；全量离线单测及原交易 Eval dry-run 通过"
+      ],
+      "status": "done",
+      "passes": true,
+      "files": [
+        "backend/kb_retriever.py",
+        "agent/loop.py",
+        "agent/prompts.py",
+        "evals/build_kb_annotation_candidates.py",
+        "evals/kb_candidate_eval.py",
+        "evals/kb_candidate_e2e.py",
+        "evals/kb_candidate_hybrid_all_final.json",
+        "evals/reports/kb_candidate_e2e_final.json",
+        "evals/KB_EVAL_REPORT_2026-12-03.md",
+        "tests/test_agent.py",
+        "tests/test_knowledge_base.py",
+        "tests/test_kb_retrieval_comparison.py"
+      ]
+    },
+    {
+      "id": "F-014",
+      "milestone": "M5",
+      "title": "Agent 四边界检查点与执行恢复",
+      "description": "同步/流式统一状态机，保存完整模型请求、工具计划、游标、上下文与 LoopGuard；Web 启动与 CLI 恢复，最终结果原子发布。",
+      "depends_on": [
+        "F-005",
+        "F-006"
+      ],
+      "acceptance_criteria": [
+        "主模型调用前、每个工具前后、轮末完成均持久化检查点；写失败暂停执行，保留多工具游标和原步数上限",
+        "按用户与会话校验恢复身份，租约与版本阻止并发推进；新请求号可重试，旧请求回放不覆盖后续会话",
+        "Web 文本入口和 CLI 接入恢复；最终快照发布聊天与通知消费均原子、去重",
+        "离线中断测试覆盖模型前、工具前后、轮末、部分流式参数、身份与租约；全量单测及 Eval dry-run 通过"
+      ],
+      "files": [
+        "agent/checkpoint.py",
+        "agent/runtime.py",
+        "agent/loop.py",
+        "agent/memory.py",
+        "agent/tools.py",
+        "web/server.py",
+        "web/static/app.js",
+        "main.py",
+        "tests/test_checkpoint.py",
+        "tests/test_web_recovery.py",
+        "tests/test_web.py"
+      ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-015",
+      "milestone": "M5",
+      "title": "资金原子事务、持久化幂等结果与审批恢复",
+      "description": "本地 SQLite 的退款、价保、发券集中到资金服务；业务变更与原结果、整数分流水共同提交；审批与回执同事务。注册的其他写工具也保存原子结果。",
+      "depends_on": [
+        "F-014",
+        "F-004",
+        "F-005"
+      ],
+      "acceptance_criteria": [
+        "稳定服务端申请引用复用成功结果，相同键不同参数与跨用户访问被拒绝；新键仍受数据库业务防重与累计退款余额约束",
+        "退款、价保、券的变更和流水、原结果在同一写事务；人工批准、执行结果、审批状态和回执共同提交，金额变化重新复核",
+        "改址、草稿、转人工具备原子原结果，下单确认校验与扣库存建单同事务；模型工具 Schema 不暴露 user_id 或退款金额",
+        "真实子进程退出测试覆盖事务提交前后，覆盖资金成功但工具后检查点未保存、并发退款/价保/券/审批；全量离线单测及 Eval dry-run 通过",
+        "文档明确仅验证 SQLite 沙盒，未把本地原子性推广为外部支付恰好一次"
+      ],
+      "files": [
+        "backend/finance.py",
+        "backend/actions.py",
+        "backend/db.py",
+        "backend/policy.py",
+        "backend/config.py",
+        "agent/approval.py",
+        "agent/guardrail.py",
+        "agent/tools.py",
+        "tests/test_finance_recovery.py",
+        "tests/test_action_recovery.py"
+      ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-016",
+      "milestone": "M5",
+      "title": "Agent 主循环职责拆分与可读性重构",
+      "description": "主循环保留模型和工具流转、检查点、取消与异常降级分支，长规则、协议解析和输出过滤分别归属独立模块。",
+      "depends_on": ["F-001", "F-014", "F-015"],
+      "acceptance_criteria": [
+        "loop.py 不内置正则、业务数据库访问、规则表或流式分块解析；主循环与 try/except 降级分支仍直接可读",
+        "入口检查、循环保护、降级辅助和输出过滤分别由职责明确的模块实现；同步/流式协议归 llm，取消检查归 runtime，工具元数据不重复维护",
+        "公开同步和流式调用接口、取消异常导入路径、检查点格式、工具执行与资金幂等行为兼容；抽取模块不得反向依赖 agent.loop",
+        "新增模块边界、控制状态恢复及流资源释放测试，全量离线单测和 Eval dry-run 通过"
+      ],
+      "files": [
+        "agent/loop.py", "agent/preflight.py", "agent/loop_guard.py",
+        "agent/fallback.py", "agent/output_guard.py", "agent/llm.py",
+        "agent/runtime.py", "agent/tools.py", "agent/handoff.py", "agent/approval.py",
+        "tests/test_loop_modules.py", "tests/test_agent.py",
+        "AGENTS.md", "DESIGN.md", "README.md", "progress.md", "feature-list.json"
+      ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-017",
+      "milestone": "M5",
+      "title": "商家信息公开投影、内部资料分离与统一消息边界",
+      "description": "集中定义模型和买家可见信息，保留后台原始业务和审计数据；覆盖工具、资料、备注、历史恢复、模型请求及 JSON/SSE 出口。",
+      "depends_on": ["F-005", "F-009", "F-014", "F-015", "F-016"],
+      "acceptance_criteria": [
+        "新增 disclosure 公开白名单：精确库存、内部规则码、风控指标、内部备注和原始异常不进入模型结果；售价、功率、购买数量、资格和退款结果保持可用",
+        "审批和结案分别保存公开说明与内部备注；后台原始数据和审计可保留，公开历史、卡片和回执不得泄露内部字段",
+        "公开与内部资料索引分存，混合页面只检索去除内部策略的公开摘录；默认买家权限过滤且模型不能指定内部受众",
+        "历史工具、旧摘要、冻结模型请求与完成结果在恢复时应用当前策略，call_id、工具执行参数和幂等引用不被披露转换改写",
+        "模型调用与买家服务/HTTP/SSE 共用公开边界，跨分块敏感内容不得先行发送；发送失败保留已提交的完成状态",
+        "离线测试覆盖披露副本幂等、备注与审计、库存、原结果重放、旧历史/检查点和真实 HTTP/SSE；全量测试及 Eval dry-run 通过，真实模型烟测有可审阅报告和限制说明"
+      ],
+      "files": [
+        "agent/disclosure.py", "agent/output_guard.py", "agent/tools.py", "agent/loop.py",
+        "agent/llm.py", "agent/prompts.py", "agent/runtime.py", "agent/context.py",
+        "agent/memory.py", "agent/approval.py", "agent/handoff.py", "agent/evolution.py",
+        "backend/db.py", "backend/finance.py", "backend/kb_retriever.py",
+        "knowledge_base/access.py", "knowledge_base/build.py", "knowledge_base/README.md",
+        "knowledge_base/index/chunks.jsonl", "knowledge_base/index/public_chunks.jsonl",
+        "knowledge_base/index/internal_chunks.jsonl", "knowledge_base/index/manifest.json",
+        "knowledge_base/index/embeddings.json", "knowledge_base/knowledge_base_bundle.zip",
+        "web/server.py", "web/static/app.js", "web/static/index.html",
+        "tests/test_disclosure.py", "tests/test_context_engineering.py", "tests/test_knowledge_base.py",
+        "evals/reports/disclosure_smoke_20261203.json", "AGENTS.md", "DESIGN.md", "README.md",
+        "feature-list.json", "progress.md"
+      ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-018",
+      "milestone": "M5",
+      "title": "现有账号登录、退出与买家商家权限隔离",
+      "description": "独立认证服务和仓储、持久登录会话、统一 HTTP 身份/角色/CSRF 边界及分开的登录、买家、商家页面。",
+      "depends_on": [
+        "F-005",
+        "F-009",
+        "F-014",
+        "F-017"
+      ],
+      "acceptance_criteria": [
+        "现有四位买家及商家使用账号密码登录；密码独立盐 scrypt，随机初始密码仅写本地 Git 忽略文件；首版不开放注册",
+        "随机 HttpOnly/SameSite Cookie 对应服务端持久会话，库中仅存凭证摘要；过期、退出和重新登录轮换生效；业务重置保留账号",
+        "HTTP 统一校验身份、角色、写请求来源与 CSRF；匿名接口含 SSE 返回 401，买家访问商家返回 403，旧身份切换入口关闭",
+        "身份仅从登录态注入，买家请求 user_id 不能改变实际身份；订单、历史、反馈及凭证下载按买家隔离，商家选择目标不改变主体",
+        "登录、买家和商家页面及脚本按职责分离，共享请求/会话处理；已有聊天、卡片、审批及人工流程回归通过",
+        "新增真实 HTTP 正反例与并发买家、持久会话、图片归属测试；全量离线单测及 Eval dry-run 通过，浏览器验证登录/对话/退出/错误提示/角色分流"
+      ],
+      "files": [
+        "backend/auth.py",
+        "backend/auth_store.py",
+        "web/auth.py",
+        "web/server.py",
+        "agent/vision.py",
+        "web/static/login.html",
+        "web/static/login.js",
+        "web/static/api.js",
+        "web/static/auth.css",
+        "web/static/index.html",
+        "web/static/app.js",
+        "web/static/merchant.html",
+        "web/static/merchant.js",
+        "tests/auth_helpers.py",
+        "tests/test_auth.py",
+        "tests/test_web.py",
+        "tests/test_web_recovery.py",
+        "tests/test_disclosure.py",
+        "tests/test_vision.py",
+        "tests/test_handoff_output_guard.py",
+        "tests/test_evolution.py",
+        "tests/test_resilience.py",
+        ".gitignore",
+        ".env.example",
+        "AGENTS.md",
+        "DESIGN.md",
+        "README.md",
+        "feature-list.json",
+        "progress.md"
+      ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-019",
+      "milestone": "M5",
+      "title": "Redis + RQ 聊天任务调度、容量控制与跨进程恢复",
+      "description": "持久接收与待投递核验、JSON RQ 队列、按用户队首、跨进程租约、新鲜上下文和可回放 SSE，保留原检查点与资金幂等。",
+      "depends_on": [
+        "F-014",
+        "F-015",
+        "F-017",
+        "F-018"
+      ],
+      "acceptance_criteria": [
+        "接收身份来自登录态，唯一请求键与参数冲突、容量检查、排队过期和取消记录在持久事务内处理；已完成请求可回放",
+        "不同用户由独立 RQ Worker 并发处理，同一用户仅投递队首且上下文从持久历史重新加载，等待不占 Worker",
+        "队列 JSON 消息仅包含任务引用；网关在任务接收后重启或 Redis 消息丢失时能核验并补投，运输代次不改变业务 run_id 与工具引用",
+        "Worker 硬退出后等待租约失效恢复；真实子进程覆盖退款已成功但工具后检查点缺失；完成检查点已提交时只补结果且不重新调用模型",
+        "公开进度通过 Redis Streams 转发；最终公开结果另存 SQLite；SSE 断线不取消已接收业务，身份隔离与结果回放有真实 HTTP 测试",
+        "总容量、每用户上限、排队超时、有限自动重试、Redis 故障及 HTTP 连接上限有明确处理；有任务时禁止重置业务",
+        "抽出 application 服务与 execution 调度包，loop 不引入 RQ；Windows 本地适配 Worker 时限和心跳，明确单机 SQLite 与非硬隔离边界",
+        "补齐并发 schema 迁移的事务复查及协议字段不受自然语言脱敏改写；离线单测、真实 Redis 集成测试和 Eval dry-run 全部通过"
+      ],
+      "files": [
+        "application/__init__.py",
+        "application/chat.py",
+        "execution/__init__.py",
+        "execution/config.py",
+        "execution/store.py",
+        "execution/service.py",
+        "execution/events.py",
+        "execution/locks.py",
+        "execution/jobs.py",
+        "execution/worker.py",
+        "web/server.py",
+        "web/queued_chat.py",
+        "web/http_limits.py",
+        "web/static/app.js",
+        "agent/memory.py",
+        "agent/disclosure.py",
+        "agent/resilience.py",
+        "agent/telemetry.py",
+        "backend/db.py",
+        "backend/finance.py",
+        "tests/test_queue_store.py",
+        "tests/test_rq_integration.py",
+        "tests/rq_worker_fixture.py",
+        "tests/test_http_limits.py",
+        "tests/test_auth.py",
+        "compose.yaml",
+        "pyproject.toml",
+        ".env.example",
+        "AGENTS.md",
+        "README.md",
+        "DESIGN.md",
+        "progress.md",
+        "feature-list.json"
+      ],
+      "status": "done",
+      "passes": true
     }
   ]
 }

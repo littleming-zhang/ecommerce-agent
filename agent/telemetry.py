@@ -65,9 +65,10 @@ def extract_llm_usage(resp: Any, latency_ms: int) -> dict[str, Any]:
 class TrajectoryRecorder:
     """订阅生命周期事件的轨迹与成本记录插件（线程安全，按 session_id+user_id 缓冲单轮状态）。"""
 
-    def __init__(self, trajectory_path: Path = DEFAULT_TRAJECTORY_PATH) -> None:
+    def __init__(self, trajectory_path: Path = DEFAULT_TRAJECTORY_PATH, write_lock=None) -> None:
         self.trajectory_path = trajectory_path
         self._lock = threading.Lock()
+        self._write_lock = write_lock or threading.Lock()
         self._active_turns: dict[tuple[str, str], dict[str, Any]] = {}
         self._turn_counters: dict[tuple[str, str], int] = {}
         self.last_record: dict[str, Any] | None = None
@@ -188,8 +189,9 @@ class TrajectoryRecorder:
             )
 
             self.trajectory_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.trajectory_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(buf, ensure_ascii=False) + "\n")
+            with self._write_lock:
+                with self.trajectory_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(buf, ensure_ascii=False) + "\n")
             self.last_record = buf
 
 

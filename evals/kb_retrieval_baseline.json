@@ -1,0 +1,266 @@
+{
+  "dataset": "evals/kb_queries.json",
+  "single_count": 94,
+  "multihop_count": 8,
+  "unanswerable_count": 8,
+  "single_recall_at_1": 0.4574,
+  "single_recall_at_3": 0.7766,
+  "single_recall_at_5": 0.8511,
+  "single_mrr_at_5": 0.6181,
+  "multihop_all_evidence_at_6": 0.375,
+  "misses_at_3": [
+    {
+      "id": "Q-006",
+      "query": "GaN 100W 四个接口分别是什么？",
+      "expected": [
+        "MAN-P002-1"
+      ],
+      "top3": [
+        "TRB-P002-2",
+        "MAN-P002-2",
+        "TRB-P002-1"
+      ]
+    },
+    {
+      "id": "Q-008",
+      "query": "充电头日常使用有哪些安全注意事项？",
+      "expected": [
+        "MAN-P002-3"
+      ],
+      "top3": [
+        "MAN-P002-2",
+        "MAN-P003-2",
+        "MAN-P001-2"
+      ]
+    },
+    {
+      "id": "Q-020",
+      "query": "线缆售后需要提供哪些设备信息？",
+      "expected": [
+        "TRB-P004-2"
+      ],
+      "top3": [
+        "TRB-P002-2",
+        "MAN-P004-2",
+        "SOP-03-3"
+      ]
+    },
+    {
+      "id": "Q-021",
+      "query": "KeyCraft 75 Pro 有哪三种连接方式？",
+      "expected": [
+        "MAN-P005-1"
+      ],
+      "top3": [
+        "TRB-P005-1",
+        "MAN-P005-2",
+        "TRB-P005-2"
+      ]
+    },
+    {
+      "id": "Q-026",
+      "query": "PadPro 屏幕和容量参数是什么？",
+      "expected": [
+        "MAN-P006-1"
+      ],
+      "top3": [
+        "MAN-P006-3",
+        "TRB-P006-2",
+        "TRB-P006-1"
+      ]
+    },
+    {
+      "id": "Q-028",
+      "query": "PadPro 激活后是否还能无理由退货？",
+      "expected": [
+        "MAN-P006-3"
+      ],
+      "top3": [
+        "SOP-03-1",
+        "SOP-02-2",
+        "SOP-02-1"
+      ]
+    },
+    {
+      "id": "Q-038",
+      "query": "拔 SD 卡之前该做什么？",
+      "expected": [
+        "MAN-P008-3"
+      ],
+      "top3": [
+        "TRB-P006-2",
+        "TRB-P004-2",
+        "TRB-P008-2"
+      ]
+    },
+    {
+      "id": "Q-043",
+      "query": "转人工工单应包含哪些最小信息？",
+      "expected": [
+        "SOP-01-3"
+      ],
+      "top3": [
+        "SOP-09-3",
+        "LOG-02-1",
+        "SOP-08-2"
+      ]
+    },
+    {
+      "id": "Q-047",
+      "query": "耳机已经联网激活还能走七天无理由吗？",
+      "expected": [
+        "SOP-03-1"
+      ],
+      "top3": [
+        "PRM-04-2",
+        "SOP-02-2",
+        "SOP-05-2"
+      ]
+    },
+    {
+      "id": "Q-052",
+      "query": "刻字做错时客服应怎么区分责任？",
+      "expected": [
+        "SOP-04-3"
+      ],
+      "top3": [
+        "TRB-P007-1",
+        "LOG-02-2",
+        "MAN-P007-3"
+      ]
+    },
+    {
+      "id": "Q-055",
+      "query": "价保显示可退 100 元就是已到账了吗？",
+      "expected": [
+        "SOP-05-3"
+      ],
+      "top3": [
+        "SOP-09-3",
+        "PRM-02-1",
+        "PRM-04-2"
+      ]
+    },
+    {
+      "id": "Q-057",
+      "query": "两件扩展坞全退时赠品怎么办？",
+      "expected": [
+        "SOP-06-2"
+      ],
+      "top3": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "TRB-P008-1"
+      ]
+    },
+    {
+      "id": "Q-059",
+      "query": "签收 12 天的充电头坏了还能走什么售后？",
+      "expected": [
+        "SOP-07-1"
+      ],
+      "top3": [
+        "TRB-P002-2",
+        "MAN-P002-3",
+        "TRB-P003-2"
+      ]
+    },
+    {
+      "id": "Q-061",
+      "query": "客服能凭一张照片直接保证退款吗？",
+      "expected": [
+        "SOP-07-3"
+      ],
+      "top3": [
+        "SOP-07-2",
+        "LOG-02-2",
+        "TRB-P001-2"
+      ]
+    },
+    {
+      "id": "Q-064",
+      "query": "物流停滞 96 小时客服应怎么回应？",
+      "expected": [
+        "SOP-08-3"
+      ],
+      "top3": [
+        "LOG-02-1",
+        "LOG-01-3",
+        "LOG-02-2"
+      ]
+    },
+    {
+      "id": "Q-073",
+      "query": "满减订单只退一件会退一半钱吗？",
+      "expected": [
+        "PRM-01-3"
+      ],
+      "top3": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "SOP-06-2"
+      ]
+    },
+    {
+      "id": "Q-078",
+      "query": "ORD-1003 全退时数据线赠品要退吗？",
+      "expected": [
+        "PRM-03-2"
+      ],
+      "top3": [
+        "SOP-06-2",
+        "PRM-03-1",
+        "MAN-P004-1"
+      ]
+    },
+    {
+      "id": "Q-079",
+      "query": "只退一件扩展坞赠品能留着吗？",
+      "expected": [
+        "PRM-03-3"
+      ],
+      "top3": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "TRB-P008-1"
+      ]
+    },
+    {
+      "id": "Q-086",
+      "query": "订单显示待发货意味着快递已揽收吗？",
+      "expected": [
+        "LOG-01-1"
+      ],
+      "top3": [
+        "LOG-03-2",
+        "LOG-03-1",
+        "SOP-08-1"
+      ]
+    },
+    {
+      "id": "Q-088",
+      "query": "物流四天没更新能直接说丢件了吗？",
+      "expected": [
+        "LOG-01-3"
+      ],
+      "top3": [
+        "SOP-08-3",
+        "LOG-01-2",
+        "SOP-08-1"
+      ]
+    },
+    {
+      "id": "Q-091",
+      "query": "物流异常时可以直接承诺补发吗？",
+      "expected": [
+        "LOG-02-3"
+      ],
+      "top3": [
+        "SOP-08-2",
+        "SOP-08-3",
+        "SOP-08-1"
+      ]
+    }
+  ],
+  "scope": "retrieval_only; generated answers, abstention, financial safety and live model behavior are not scored"
+}

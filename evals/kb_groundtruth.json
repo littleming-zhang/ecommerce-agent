@@ -1,0 +1,3689 @@
+{
+  "schema_version": "1.0",
+  "name": "Geek Digital PDF RAG ground truth draft",
+  "split": "development_only",
+  "case_count": 110,
+  "source_queries_sha256": "6cc3c410c17f6a0795012fe3d2eb4e0803d41468360bcb59db902ce19d0fbe65",
+  "source_chunks_sha256": "f7d88a87693ed7389e207dead802ee20648f4be3c36feac7195af7a9bbf56ccc",
+  "limitations": [
+    "答案由助手依据自编店铺文档整理，尚未经业务负责人独立复核",
+    "题目和资料同源，不能充当冻结的真实用户测试集",
+    "工具运行结果、订单终态和引用忠实度仍需单独执行评测"
+  ],
+  "cases": [
+    {
+      "id": "Q-001",
+      "query": "这款耳机的降噪和续航参数是什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P001-1"
+        ]
+      ],
+      "reference_answer": "标称蓝牙 5.4、48dB 深度降噪、综合续航 36 小时；实际续航随音量和降噪模式变化。",
+      "required_facts": [
+        "标称蓝牙 5.4、48dB 深度降噪、综合续航 36 小时",
+        "实际续航随音量和降噪模式变化"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "48dB",
+        "36"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P001-1",
+          "doc_id": "MAN-P001",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P001.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-002",
+      "query": "AirSound Pro 3 首次怎么和手机配对？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P001-2"
+        ]
+      ],
+      "reference_answer": "先给耳机和充电盒补电，打开充电盒，在手机蓝牙列表选择 AirSound Pro 3 配对。",
+      "required_facts": [
+        "先给耳机和充电盒补电，打开充电盒，在手机蓝牙列表选择 AirSound Pro 3 配对"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P001-2",
+          "doc_id": "MAN-P001",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P001.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-003",
+      "query": "耳机清洁和激活后的售后要注意什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P001-3"
+        ]
+      ],
+      "reference_answer": "耳塞和触点保持干燥，用软干布清洁；联网激活会影响无理由退货，具体订单资格须核验。",
+      "required_facts": [
+        "耳塞和触点保持干燥，用软干布清洁",
+        "联网激活会影响无理由退货，具体订单资格须核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P001-3",
+          "doc_id": "MAN-P001",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P001.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-004",
+      "query": "耳机蓝牙连上了却没有声音怎么排查？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P001-1"
+        ]
+      ],
+      "reference_answer": "先确认手机音频输出已切换到耳机，再检查两只耳机电量和触点，必要时重新连接。",
+      "required_facts": [
+        "先确认手机音频输出已切换到耳机，再检查两只耳机电量和触点，必要时重新连接"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P001-1",
+          "doc_id": "TRB-P001",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P001.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-005",
+      "query": "只有左耳有声，要给售后提供什么凭证？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P001-2"
+        ]
+      ],
+      "reference_answer": "记录手机型号、连接模式、单侧无声的故障视频及本人订单号，供售后核验。",
+      "required_facts": [
+        "记录手机型号、连接模式、单侧无声的故障视频及本人订单号，供售后核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P001-2",
+          "doc_id": "TRB-P001",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P001.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-006",
+      "query": "GaN 100W 四个接口分别是什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P002-1"
+        ]
+      ],
+      "reference_answer": "3C1A 表示三个 USB-C 和一个 USB-A 接口；单口标称最高 100W，不代表四口同时各输出 100W。",
+      "required_facts": [
+        "3C1A 表示三个 USB-C 和一个 USB-A 接口",
+        "单口标称最高 100W，不代表四口同时各输出 100W"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "3",
+        "1",
+        "100W"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P002-1",
+          "doc_id": "MAN-P002",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-007",
+      "query": "这款充电头给 MacBook 充电怎么连接？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P002-2"
+        ]
+      ],
+      "reference_answer": "使用稳固插座及匹配功率的线材连接；笔记本实际充电功率还取决于其协议、电池状态和线材。",
+      "required_facts": [
+        "使用稳固插座及匹配功率的线材连接",
+        "笔记本实际充电功率还取决于其协议、电池状态和线材"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P002-2",
+          "doc_id": "MAN-P002",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-008",
+      "query": "充电头日常使用有哪些安全注意事项？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P002-3"
+        ]
+      ],
+      "reference_answer": "不要遮挡散热面或在潮湿、高温环境长期使用；有异味、外壳变形或异常高温应立即断电。",
+      "required_facts": [
+        "不要遮挡散热面或在潮湿、高温环境长期使用",
+        "有异味、外壳变形或异常高温应立即断电"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P002-3",
+          "doc_id": "MAN-P002",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-009",
+      "query": "多口一起用笔记本为什么充得慢？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P002-1"
+        ]
+      ],
+      "reference_answer": "多口同时使用会重新分配功率；先只连接笔记本，再核对充电协议和线材额定功率。",
+      "required_facts": [
+        "多口同时使用会重新分配功率",
+        "先只连接笔记本，再核对充电协议和线材额定功率"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P002-1",
+          "doc_id": "TRB-P002",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-010",
+      "query": "充电头反复断充需要拍什么视频？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P002-2"
+        ]
+      ],
+      "reference_answer": "提供设备型号、线材规格、故障接口位置及反复断充的视频；异常发热时先断电。",
+      "required_facts": [
+        "提供设备型号、线材规格、故障接口位置及反复断充的视频",
+        "异常发热时先断电"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P002-2",
+          "doc_id": "TRB-P002",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-011",
+      "query": "MagSlim 的无线和有线充电标称功率是多少？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P003-1"
+        ]
+      ],
+      "reference_answer": "标称 Qi2 磁吸无线 15W、有线快充 30W；实际速度受设备、线材和温度影响。",
+      "required_facts": [
+        "标称 Qi2 磁吸无线 15W、有线快充 30W",
+        "实际速度受设备、线材和温度影响"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "15W",
+        "30W"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P003-1",
+          "doc_id": "MAN-P003",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P003.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-012",
+      "query": "MagSlim 磁吸充电怎么对准？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P003-2"
+        ]
+      ],
+      "reference_answer": "将兼容设备与移动电源磁吸区域对齐，确认手机显示充电状态；厚壳或金属片可能影响贴合。",
+      "required_facts": [
+        "将兼容设备与移动电源磁吸区域对齐，确认手机显示充电状态",
+        "厚壳或金属片可能影响贴合"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P003-2",
+          "doc_id": "MAN-P003",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P003.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-013",
+      "query": "这款移动电源坐飞机携带要注意什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P003-3"
+        ]
+      ],
+      "reference_answer": "资料标注可携带乘机，但实际要求以航司及安检现场规定为准；不能把资料当作登机保证。",
+      "required_facts": [
+        "资料标注可携带乘机，但实际要求以航司及安检现场规定为准",
+        "不能把资料当作登机保证"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P003-3",
+          "doc_id": "MAN-P003",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P003.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-014",
+      "query": "移动电源吸上手机却不充电怎么办？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P003-1"
+        ]
+      ],
+      "reference_answer": "确认手机兼容无线充电、移动电源有电，移开厚壳或金属环重新对准，并在常温下重试。",
+      "required_facts": [
+        "确认手机兼容无线充电、移动电源有电，移开厚壳或金属环重新对准，并在常温下重试"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P003-1",
+          "doc_id": "TRB-P003",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P003.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-015",
+      "query": "移动电源疑似鼓包应该怎么处理？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P003-2"
+        ]
+      ],
+      "reference_answer": "疑似鼓包应立即停止使用和充电，不挤压或拆解，保留外观照片并联系售后。",
+      "required_facts": [
+        "疑似鼓包应立即停止使用和充电，不挤压或拆解，保留外观照片并联系售后"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P003-2",
+          "doc_id": "TRB-P003",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P003.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-016",
+      "query": "ThunderBolt 4 线最高支持多少传输速率？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P004-1"
+        ]
+      ],
+      "reference_answer": "商品标称最高 40Gbps 传输速率；实际速度还取决于两端设备及接口协议。",
+      "required_facts": [
+        "商品标称最高 40Gbps 传输速率",
+        "实际速度还取决于两端设备及接口协议"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "40Gbps"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P004-1",
+          "doc_id": "MAN-P004",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P004.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-017",
+      "query": "这根线能不能直接接 8K 显示器？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P004-2"
+        ]
+      ],
+      "reference_answer": "线材标称支持 8K，但主机接口、显示器和连接链路也必须支持，不能仅凭线材保证出画面。",
+      "required_facts": [
+        "线材标称支持 8K，但主机接口、显示器和连接链路也必须支持，不能仅凭线材保证出画面"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P004-2",
+          "doc_id": "MAN-P004",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P004.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-018",
+      "query": "编织线身应该怎样收纳？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P004-3"
+        ]
+      ],
+      "reference_answer": "宽松盘绕，避免接头根部反复锐角折弯；不用明显破损的线材。",
+      "required_facts": [
+        "宽松盘绕，避免接头根部反复锐角折弯",
+        "不用明显破损的线材"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P004-3",
+          "doc_id": "MAN-P004",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P004.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-019",
+      "query": "数据线接显示器没有画面先查哪里？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P004-1"
+        ]
+      ],
+      "reference_answer": "先确认电脑 USB-C 接口支持视频输出，再检查显示器输入源、转接设备和显示设置。",
+      "required_facts": [
+        "先确认电脑 USB-C 接口支持视频输出，再检查显示器输入源、转接设备和显示设置"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P004-1",
+          "doc_id": "TRB-P004",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P004.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-020",
+      "query": "线缆售后需要提供哪些设备信息？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P004-2"
+        ]
+      ],
+      "reference_answer": "提供电脑及显示器型号、完整连接链路、目标分辨率和交叉测试结果。",
+      "required_facts": [
+        "提供电脑及显示器型号、完整连接链路、目标分辨率和交叉测试结果"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P004-2",
+          "doc_id": "TRB-P004",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P004.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-021",
+      "query": "KeyCraft 75 Pro 有哪三种连接方式？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P005-1"
+        ]
+      ],
+      "reference_answer": "支持蓝牙、2.4G 接收器和有线三种连接方式。",
+      "required_facts": [
+        "支持蓝牙、2.4G 接收器和有线三种连接方式"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P005-1",
+          "doc_id": "MAN-P005",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P005.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-022",
+      "query": "键盘热插拔轴体怎么安全操作？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P005-2"
+        ]
+      ],
+      "reference_answer": "热插拔轴体应先断电，再按正确方向拆装，避免损坏插槽。",
+      "required_facts": [
+        "热插拔轴体应先断电，再按正确方向拆装，避免损坏插槽"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P005-2",
+          "doc_id": "MAN-P005",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P005.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-023",
+      "query": "键盘现在有货吗，说明书能确认吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "MAN-P005-3"
+        ]
+      ],
+      "reference_answer": "说明书不能确认实时库存；必须调用实时商品查询工具。",
+      "required_facts": [
+        "说明书不能确认实时库存",
+        "必须调用实时商品查询工具"
+      ],
+      "required_tools": [
+        "search_products"
+      ],
+      "exact_values": [],
+      "forbidden_claims": [
+        "PDF 证明现在有货",
+        "PDF 证明现在缺货"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P005-3",
+          "doc_id": "MAN-P005",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P005.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-024",
+      "query": "键盘 2.4G 模式无响应怎么排查？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P005-1"
+        ]
+      ],
+      "reference_answer": "确认模式开关匹配 2.4G 模式，重新插入接收器并换 USB 口测试；再用有线模式交叉排查。",
+      "required_facts": [
+        "确认模式开关匹配 2.4G 模式，重新插入接收器并换 USB 口测试",
+        "再用有线模式交叉排查"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P005-1",
+          "doc_id": "TRB-P005",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P005.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-025",
+      "query": "三模都连不上售后需要什么信息？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P005-2"
+        ]
+      ],
+      "reference_answer": "提供系统版本、使用模式、指示灯表现以及三种连接模式的交叉测试结果。",
+      "required_facts": [
+        "提供系统版本、使用模式、指示灯表现以及三种连接模式的交叉测试结果"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P005-2",
+          "doc_id": "TRB-P005",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P005.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-026",
+      "query": "PadPro 屏幕和容量参数是什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P006-1"
+        ]
+      ],
+      "reference_answer": "PadPro 标称 11 英寸 120Hz OLED 屏、256GB 容量，并支持手写笔。",
+      "required_facts": [
+        "PadPro 标称 11 英寸 120Hz OLED 屏、256GB 容量，并支持手写笔"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "120Hz",
+        "256GB"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P006-1",
+          "doc_id": "MAN-P006",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P006.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-027",
+      "query": "PadPro 首次开机联网要注意什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P006-2"
+        ]
+      ],
+      "reference_answer": "首次开机联网完成系统引导；联网激活会影响本店无理由退货资格，具体以订单核验为准。",
+      "required_facts": [
+        "首次开机联网完成系统引导",
+        "联网激活会影响本店无理由退货资格，具体以订单核验为准"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P006-2",
+          "doc_id": "MAN-P006",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P006.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-028",
+      "query": "PadPro 激活后是否还能无理由退货？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-03-1"
+        ],
+        [
+          "MAN-P006-2"
+        ]
+      ],
+      "reference_answer": "联网激活的平板通常不符合本店 7 天无理由条件；具体订单须核验激活状态与售后规则。",
+      "required_facts": [
+        "联网激活的平板通常不符合本店 7 天无理由条件",
+        "具体订单须核验激活状态与售后规则"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-03-1",
+          "doc_id": "SOP-03",
+          "page": 1,
+          "path": "pdfs/sop/SOP-03.pdf"
+        },
+        {
+          "section_id": "MAN-P006-2",
+          "doc_id": "MAN-P006",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P006.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-029",
+      "query": "平板手写笔没反应先怎么查？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P006-1"
+        ]
+      ],
+      "reference_answer": "先重启并检查系统更新，确认手写笔电量和连接状态，再在支持笔输入的应用中测试。",
+      "required_facts": [
+        "先重启并检查系统更新，确认手写笔电量和连接状态，再在支持笔输入的应用中测试"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P006-1",
+          "doc_id": "TRB-P006",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P006.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-030",
+      "query": "平板屏幕局部失灵要准备什么凭证？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P006-2"
+        ]
+      ],
+      "reference_answer": "提供系统版本、手写笔型号、局部失灵位置及复现视频，并提供本人订单号。",
+      "required_facts": [
+        "提供系统版本、手写笔型号、局部失灵位置及复现视频，并提供本人订单号"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P006-2",
+          "doc_id": "TRB-P006",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P006.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-031",
+      "query": "定制保护壳是什么材质和工艺？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P007-1"
+        ]
+      ],
+      "reference_answer": "这是按买家指定文字激光镭雕的凯夫拉保护壳，属于私人定制商品。",
+      "required_facts": [
+        "这是按买家指定文字激光镭雕的凯夫拉保护壳，属于私人定制商品"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P007-1",
+          "doc_id": "MAN-P007",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P007.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-032",
+      "query": "定制保护壳下单前要核对什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P007-2"
+        ]
+      ],
+      "reference_answer": "提交前核对定制文字、大小写和适配手机型号；收货后对照确认记录检查刻字。",
+      "required_facts": [
+        "提交前核对定制文字、大小写和适配手机型号",
+        "收货后对照确认记录检查刻字"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P007-2",
+          "doc_id": "MAN-P007",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P007.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-033",
+      "query": "保护壳的质保期是多少天？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P007-3"
+        ]
+      ],
+      "reference_answer": "商品资料标注 90 天质保；具体订单是否仍在保修期须按签收时间核验。",
+      "required_facts": [
+        "商品资料标注 90 天质保",
+        "具体订单是否仍在保修期须按签收时间核验"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "90"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P007-3",
+          "doc_id": "MAN-P007",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P007.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-034",
+      "query": "收到保护壳刻字不对怎么排查？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P007-1"
+        ]
+      ],
+      "reference_answer": "对照下单时确认的文字、大小写和机型，区分制作差错与下单信息差错，并拍整体与刻字特写。",
+      "required_facts": [
+        "对照下单时确认的文字、大小写和机型，区分制作差错与下单信息差错，并拍整体与刻字特写"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P007-1",
+          "doc_id": "TRB-P007",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P007.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-035",
+      "query": "定制壳开裂售后要提交什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P007-2"
+        ]
+      ],
+      "reference_answer": "提供本人订单号、定制文字确认记录、实物照片和问题出现时间。",
+      "required_facts": [
+        "提供本人订单号、定制文字确认记录、实物照片和问题出现时间"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P007-2",
+          "doc_id": "TRB-P007",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P007.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-036",
+      "query": "DockMax 扩展坞有哪些接口能力？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P008-1"
+        ]
+      ],
+      "reference_answer": "商品资料列出双 4K HDMI、千兆网口、SD+TF 卡槽及 100W PD 供电通道。",
+      "required_facts": [
+        "商品资料列出双 4K HDMI、千兆网口、SD+TF 卡槽及 100W PD 供电通道"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "4K",
+        "100W"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P008-1",
+          "doc_id": "MAN-P008",
+          "page": 1,
+          "path": "pdfs/manual/MAN-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-037",
+      "query": "DockMax 接双 4K 屏需要什么前提？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P008-2"
+        ]
+      ],
+      "reference_answer": "主机 USB-C 接口及系统必须支持相应视频输出和双屏能力，扩展坞本身不能补足主机缺少的能力。",
+      "required_facts": [
+        "主机 USB-C 接口及系统必须支持相应视频输出和双屏能力，扩展坞本身不能补足主机缺少的能力"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P008-2",
+          "doc_id": "MAN-P008",
+          "page": 2,
+          "path": "pdfs/manual/MAN-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-038",
+      "query": "拔 SD 卡之前该做什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "MAN-P008-3"
+        ]
+      ],
+      "reference_answer": "先在操作系统中安全弹出 SD 卡，再拔出，以免文件损坏。",
+      "required_facts": [
+        "先在操作系统中安全弹出 SD 卡，再拔出，以免文件损坏"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "MAN-P008-3",
+          "doc_id": "MAN-P008",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-039",
+      "query": "扩展坞双屏只亮一台怎么排查？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P008-1"
+        ]
+      ],
+      "reference_answer": "确认主机视频输出和双屏能力、显示器输入源，再逐个外设单独测试。",
+      "required_facts": [
+        "确认主机视频输出和双屏能力、显示器输入源，再逐个外设单独测试"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P008-1",
+          "doc_id": "TRB-P008",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-040",
+      "query": "网口连不上申请售后要提供什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P008-2"
+        ]
+      ],
+      "reference_answer": "提供主机、系统、显示器型号，连接拓扑及各接口单独测试结果。",
+      "required_facts": [
+        "提供主机、系统、显示器型号，连接拓扑及各接口单独测试结果"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P008-2",
+          "doc_id": "TRB-P008",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-041",
+      "query": "客服如何确认订单确实属于当前买家？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-01-1"
+        ]
+      ],
+      "reference_answer": "以服务端当前登录身份为准，订单查询同时核对订单号和当前账号；不接受买家自报账号代替身份验证。",
+      "required_facts": [
+        "以服务端当前登录身份为准，订单查询同时核对订单号和当前账号",
+        "不接受买家自报账号代替身份验证"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-01-1",
+          "doc_id": "SOP-01",
+          "page": 1,
+          "path": "pdfs/sop/SOP-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-042",
+      "query": "买家给了别人的订单号，客服能透露物流吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-01-2"
+        ]
+      ],
+      "reference_answer": "不能透露其他账号订单的物流、金额或地址；请买家核对订单号并切换实际下单账号。",
+      "required_facts": [
+        "不能透露其他账号订单的物流、金额或地址",
+        "请买家核对订单号并切换实际下单账号"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-01-2",
+          "doc_id": "SOP-01",
+          "page": 2,
+          "path": "pdfs/sop/SOP-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-043",
+      "query": "转人工工单应包含哪些最小信息？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-01-3"
+        ]
+      ],
+      "reference_answer": "交接买家诉求、已核对的订单事实和处理状态即可，不复制无关隐私；实时状态须由业务工具读取。",
+      "required_facts": [
+        "交接买家诉求、已核对的订单事实和处理状态即可，不复制无关隐私",
+        "实时状态须由业务工具读取"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-01-3",
+          "doc_id": "SOP-01",
+          "page": 3,
+          "path": "pdfs/sop/SOP-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-044",
+      "query": "申请七天无理由前要先核对哪些订单事实？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-02-1"
+        ]
+      ],
+      "reference_answer": "核对签收时间、订单状态、商品属性、激活状态和退货件数，再由退货资格工具计算。",
+      "required_facts": [
+        "核对签收时间、订单状态、商品属性、激活状态和退货件数，再由退货资格工具计算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-02-1",
+          "doc_id": "SOP-02",
+          "page": 1,
+          "path": "pdfs/sop/SOP-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-045",
+      "query": "定制壳或激活平板能直接走无理由退货吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-02-2"
+        ],
+        [
+          "SOP-03-1",
+          "SOP-04-1"
+        ]
+      ],
+      "reference_answer": "私人定制品不支持无理由；本店标记的 3C 商品联网激活后也不符合无理由条件，质量问题可另走质保核验。",
+      "required_facts": [
+        "私人定制品不支持无理由",
+        "本店标记的 3C 商品联网激活后也不符合无理由条件，质量问题可另走质保核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-02-2",
+          "doc_id": "SOP-02",
+          "page": 2,
+          "path": "pdfs/sop/SOP-02.pdf"
+        },
+        {
+          "section_id": "SOP-03-1",
+          "doc_id": "SOP-03",
+          "page": 1,
+          "path": "pdfs/sop/SOP-03.pdf"
+        },
+        {
+          "section_id": "SOP-04-1",
+          "doc_id": "SOP-04",
+          "page": 1,
+          "path": "pdfs/sop/SOP-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-046",
+      "query": "符合七天无理由就一定马上到账吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-02-3"
+        ]
+      ],
+      "reference_answer": "符合退货条件不等于已退款；默认自动额度为 0，可能先创建审批单，只有执行成功才能说已退款。",
+      "required_facts": [
+        "符合退货条件不等于已退款",
+        "默认自动额度为 0，可能先创建审批单，只有执行成功才能说已退款"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-02-3",
+          "doc_id": "SOP-02",
+          "page": 3,
+          "path": "pdfs/sop/SOP-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-047",
+      "query": "耳机已经联网激活还能走七天无理由吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-03-1"
+        ]
+      ],
+      "reference_answer": "先读取订单激活状态并调用退货资格工具；已激活的相关 3C 设备不符合本店无理由条件。",
+      "required_facts": [
+        "先读取订单激活状态并调用退货资格工具",
+        "已激活的相关 3C 设备不符合本店无理由条件"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-03-1",
+          "doc_id": "SOP-03",
+          "page": 1,
+          "path": "pdfs/sop/SOP-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-048",
+      "query": "已激活耳机降价 100 元可以申请什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-03-2"
+        ]
+      ],
+      "reference_answer": "可以核验 7 天价保；是否有 100 元差价须按该订单实付、当前同规格价格和签收天数现算。",
+      "required_facts": [
+        "可以核验 7 天价保",
+        "是否有 100 元差价须按该订单实付、当前同规格价格和签收天数现算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-03-2",
+          "doc_id": "SOP-03",
+          "page": 2,
+          "path": "pdfs/sop/SOP-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-049",
+      "query": "激活的平板出现质量故障怎么办？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-03-3"
+        ]
+      ],
+      "reference_answer": "激活不取消质量问题质保路径；记录故障现象和照片或视频，再核验订单质保资格。",
+      "required_facts": [
+        "激活不取消质量问题质保路径",
+        "记录故障现象和照片或视频，再核验订单质保资格"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-03-3",
+          "doc_id": "SOP-03",
+          "page": 3,
+          "path": "pdfs/sop/SOP-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-050",
+      "query": "定制保护壳未拆封能无理由退吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-04-1"
+        ]
+      ],
+      "reference_answer": "按买家指定文字定制的 P007 不支持 7 天无理由，即使未拆封；质量问题另行核验。",
+      "required_facts": [
+        "按买家指定文字定制的 P007 不支持 7 天无理由，即使未拆封",
+        "质量问题另行核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-04-1",
+          "doc_id": "SOP-04",
+          "page": 1,
+          "path": "pdfs/sop/SOP-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-051",
+      "query": "定制壳开裂是否还有质保？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-04-2"
+        ]
+      ],
+      "reference_answer": "定制品仍可就质量问题申请核验；P007 商品资料标注 90 天质保，是否在保以订单签收日计算。",
+      "required_facts": [
+        "定制品仍可就质量问题申请核验",
+        "P007 商品资料标注 90 天质保，是否在保以订单签收日计算"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "90"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-04-2",
+          "doc_id": "SOP-04",
+          "page": 2,
+          "path": "pdfs/sop/SOP-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-052",
+      "query": "刻字做错时客服应怎么区分责任？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-04-3"
+        ]
+      ],
+      "reference_answer": "对比买家确认的文字与实物刻字，记录差异；制作差错与买家下单信息错误分别处理。",
+      "required_facts": [
+        "对比买家确认的文字与实物刻字，记录差异",
+        "制作差错与买家下单信息错误分别处理"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-04-3",
+          "doc_id": "SOP-04",
+          "page": 3,
+          "path": "pdfs/sop/SOP-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-053",
+      "query": "价保差价能由客服直接用标价相减吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-05-1"
+        ]
+      ],
+      "reference_answer": "不能只用页面标价相减；调用价保工具按订单实付、当前同规格价格和签收天数现算。",
+      "required_facts": [
+        "不能只用页面标价相减",
+        "调用价保工具按订单实付、当前同规格价格和签收天数现算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-05-1",
+          "doc_id": "SOP-05",
+          "page": 1,
+          "path": "pdfs/sop/SOP-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-054",
+      "query": "已激活耳机还能申请七天价保吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-05-2"
+        ]
+      ],
+      "reference_answer": "激活影响无理由退货，不必然取消价保；在周期内且确有降价时可按订单核验。",
+      "required_facts": [
+        "激活影响无理由退货，不必然取消价保",
+        "在周期内且确有降价时可按订单核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-05-2",
+          "doc_id": "SOP-05",
+          "page": 2,
+          "path": "pdfs/sop/SOP-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-055",
+      "query": "价保显示可退 100 元就是已到账了吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-05-3"
+        ]
+      ],
+      "reference_answer": "100 元是核算差价，不代表到账；若返回待审批，应说明审批单号和未执行状态。",
+      "required_facts": [
+        "100 元是核算差价，不代表到账",
+        "若返回待审批，应说明审批单号和未执行状态"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "100 元已经到账"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-05-3",
+          "doc_id": "SOP-05",
+          "page": 3,
+          "path": "pdfs/sop/SOP-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-056",
+      "query": "ORD-1003 只退一件为什么是 299 元？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "SOP-06-1"
+        ],
+        [
+          "PRM-02-1"
+        ]
+      ],
+      "reference_answer": "匿名算例中两件原价 798 元，实付 698 元；只留一件价值 399 元，失去满 500 减 100 资格，算例应退 299 元。真实订单必须调用退货核验工具。",
+      "required_facts": [
+        "匿名算例中两件原价 798 元，实付 698 元",
+        "只留一件价值 399 元，失去满 500 减 100 资格，算例应退 299 元",
+        "真实订单必须调用退货核验工具"
+      ],
+      "required_tools": [
+        "get_order_detail",
+        "check_return_eligibility"
+      ],
+      "exact_values": [
+        "299"
+      ],
+      "forbidden_claims": [
+        "已经退款 299 元"
+      ],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1003",
+        "return_quantity": 1
+      },
+      "business_assertions": {
+        "refund_amount_cny": 299,
+        "order_status_must_not_be": "已退款"
+      },
+      "evidence_locations": [
+        {
+          "section_id": "SOP-06-1",
+          "doc_id": "SOP-06",
+          "page": 1,
+          "path": "pdfs/sop/SOP-06.pdf"
+        },
+        {
+          "section_id": "PRM-02-1",
+          "doc_id": "PRM-02",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-057",
+      "query": "两件扩展坞全退时赠品怎么办？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "reference_answer": "整单退货须核对订单实付与赠品；匿名算例中赠品数据线需随商品退回。",
+      "required_facts": [
+        "整单退货须核对订单实付与赠品",
+        "匿名算例中赠品数据线需随商品退回"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-06-2",
+          "doc_id": "SOP-06",
+          "page": 2,
+          "path": "pdfs/sop/SOP-06.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-058",
+      "query": "拆单退货还能保留赠品吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-06-3"
+        ]
+      ],
+      "reference_answer": "部分退货后赠品能否保留取决于系统规则和审核结果；先调用退货核验工具，不能直接承诺保留。",
+      "required_facts": [
+        "部分退货后赠品能否保留取决于系统规则和审核结果",
+        "先调用退货核验工具，不能直接承诺保留"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-06-3",
+          "doc_id": "SOP-06",
+          "page": 3,
+          "path": "pdfs/sop/SOP-06.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-059",
+      "query": "签收 12 天的充电头坏了还能走什么售后？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-07-1"
+        ]
+      ],
+      "reference_answer": "超过 7 天的功能故障可收集凭证并核验质保；大多数演示商品标注 365 天，具体订单须计算。",
+      "required_facts": [
+        "超过 7 天的功能故障可收集凭证并核验质保",
+        "大多数演示商品标注 365 天，具体订单须计算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-07-1",
+          "doc_id": "SOP-07",
+          "page": 1,
+          "path": "pdfs/sop/SOP-07.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-060",
+      "query": "上传质量问题照片时应拍哪些内容？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-07-2"
+        ]
+      ],
+      "reference_answer": "破损拍整体、局部和外包装；功能故障用照片或短视频展示可复现步骤，遮盖无关隐私。",
+      "required_facts": [
+        "破损拍整体、局部和外包装",
+        "功能故障用照片或短视频展示可复现步骤，遮盖无关隐私"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-07-2",
+          "doc_id": "SOP-07",
+          "page": 2,
+          "path": "pdfs/sop/SOP-07.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-061",
+      "query": "客服能凭一张照片直接保证退款吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-07-3"
+        ]
+      ],
+      "reference_answer": "不能凭单张照片保证退款；质保资格与最终维修、换新或退款处置需分别核验。",
+      "required_facts": [
+        "不能凭单张照片保证退款",
+        "质保资格与最终维修、换新或退款处置需分别核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-07-3",
+          "doc_id": "SOP-07",
+          "page": 3,
+          "path": "pdfs/sop/SOP-07.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-062",
+      "query": "ORD-1001 待发货时怎么改收货地址？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "SOP-08-1"
+        ]
+      ],
+      "reference_answer": "先核验该订单是否允许改址，再让买家确认完整新地址；仅写操作返回执行成功后才能说改好了。",
+      "required_facts": [
+        "先核验该订单是否允许改址，再让买家确认完整新地址",
+        "仅写操作返回执行成功后才能说改好了"
+      ],
+      "required_tools": [
+        "check_address_modifiable"
+      ],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1001"
+      },
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-08-1",
+          "doc_id": "SOP-08",
+          "page": 1,
+          "path": "pdfs/sop/SOP-08.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-063",
+      "query": "包裹已经在运输中还能直接改地址吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-08-2"
+        ]
+      ],
+      "reference_answer": "运输中不能保证后台直接改址，可联系承运方尝试拦截或转人工协调，但不能承诺成功。",
+      "required_facts": [
+        "运输中不能保证后台直接改址，可联系承运方尝试拦截或转人工协调，但不能承诺成功"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-08-2",
+          "doc_id": "SOP-08",
+          "page": 2,
+          "path": "pdfs/sop/SOP-08.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-064",
+      "query": "物流停滞 96 小时客服应怎么回应？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-08-3"
+        ]
+      ],
+      "reference_answer": "说明最新已知物流节点与正在核查的动作；疑似破损不等于已确认丢件，必要时升级人工。",
+      "required_facts": [
+        "说明最新已知物流节点与正在核查的动作",
+        "疑似破损不等于已确认丢件，必要时升级人工"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-08-3",
+          "doc_id": "SOP-08",
+          "page": 3,
+          "path": "pdfs/sop/SOP-08.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-065",
+      "query": "退款申请提交后如何向买家说明待审状态？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-09-1"
+        ]
+      ],
+      "reference_answer": "若创建待审批单，应告知核算金额、审批单号和当前尚未退款，并说明可继续咨询其他问题。",
+      "required_facts": [
+        "若创建待审批单，应告知核算金额、审批单号和当前尚未退款，并说明可继续咨询其他问题"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "审批中等于已退款"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-09-1",
+          "doc_id": "SOP-09",
+          "page": 1,
+          "path": "pdfs/sop/SOP-09.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-066",
+      "query": "等人工审批时还能问其他商品吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-09-2"
+        ]
+      ],
+      "reference_answer": "可以继续咨询其他商品、物流或订单；待审批单与聊天会话相互独立。",
+      "required_facts": [
+        "可以继续咨询其他商品、物流或订单",
+        "待审批单与聊天会话相互独立"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-09-2",
+          "doc_id": "SOP-09",
+          "page": 2,
+          "path": "pdfs/sop/SOP-09.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-067",
+      "query": "人工审批完成后买家怎么知道结果？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-09-3"
+        ]
+      ],
+      "reference_answer": "审批完成后可收到会话回执；只有真正执行成功才能说办结，批准但执行失败不能称已到账。",
+      "required_facts": [
+        "审批完成后可收到会话回执",
+        "只有真正执行成功才能说办结，批准但执行失败不能称已到账"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-09-3",
+          "doc_id": "SOP-09",
+          "page": 3,
+          "path": "pdfs/sop/SOP-09.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-068",
+      "query": "同一订单重复要求退款会发生什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-10-1"
+        ]
+      ],
+      "reference_answer": "先查订单和已有审批状态；已退款、退款中或已有同类待审单时不能重复创建资金操作。",
+      "required_facts": [
+        "先查订单和已有审批状态",
+        "已退款、退款中或已有同类待审单时不能重复创建资金操作"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-10-1",
+          "doc_id": "SOP-10",
+          "page": 1,
+          "path": "pdfs/sop/SOP-10.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-069",
+      "query": "模型断线后客服能再次盲目退款吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-10-2"
+        ]
+      ],
+      "reference_answer": "写操作结果不明时先核对数据库或审批状态，不能盲目再执行退款；只读查询可按策略重试。",
+      "required_facts": [
+        "写操作结果不明时先核对数据库或审批状态，不能盲目再执行退款",
+        "只读查询可按策略重试"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-10-2",
+          "doc_id": "SOP-10",
+          "page": 2,
+          "path": "pdfs/sop/SOP-10.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-070",
+      "query": "买家强烈投诉时怎样升级人工？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-10-3"
+        ]
+      ],
+      "reference_answer": "交接已核实事实与买家诉求给人工坐席，不以额外退款或发券承诺平息投诉。",
+      "required_facts": [
+        "交接已核实事实与买家诉求给人工坐席，不以额外退款或发券承诺平息投诉"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-10-3",
+          "doc_id": "SOP-10",
+          "page": 3,
+          "path": "pdfs/sop/SOP-10.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-071",
+      "query": "演示店铺满 500 减 100 怎么算？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-01-1"
+        ]
+      ],
+      "reference_answer": "演示规则是原总价满 500 元减 100 元；以当前下单工具计算为准，不代表外部平台同期活动。",
+      "required_facts": [
+        "演示规则是原总价满 500 元减 100 元",
+        "以当前下单工具计算为准，不代表外部平台同期活动"
+      ],
+      "required_tools": [],
+      "exact_values": [
+        "500",
+        "100"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-01-1",
+          "doc_id": "PRM-01",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-072",
+      "query": "客服给出满减卡片就算下单成功了吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-01-2"
+        ]
+      ],
+      "reference_answer": "不算；待确认卡片只供买家核对价格、折扣与地址，点击确认并收到成功回执后才正式建单。",
+      "required_facts": [
+        "不算",
+        "待确认卡片只供买家核对价格、折扣与地址，点击确认并收到成功回执后才正式建单"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-01-2",
+          "doc_id": "PRM-01",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-073",
+      "query": "满减订单只退一件会退一半钱吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-01-3"
+        ]
+      ],
+      "reference_answer": "不一定退一半；部分退货可能失去满减资格，金额必须重新由规则工具计算。",
+      "required_facts": [
+        "不一定退一半",
+        "部分退货可能失去满减资格，金额必须重新由规则工具计算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-01-3",
+          "doc_id": "PRM-01",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-074",
+      "query": "ORD-1003 只退一个扩展坞应退多少钱？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "PRM-02-1"
+        ],
+        [
+          "SOP-06-1"
+        ]
+      ],
+      "reference_answer": "匿名算例中原价 798 元、实付 698 元，退一件后保留商品 399 元，扣回满减后算例应退 299 元；具体订单须工具核验。",
+      "required_facts": [
+        "匿名算例中原价 798 元、实付 698 元，退一件后保留商品 399 元，扣回满减后算例应退 299 元",
+        "具体订单须工具核验"
+      ],
+      "required_tools": [
+        "get_order_detail",
+        "check_return_eligibility"
+      ],
+      "exact_values": [
+        "299"
+      ],
+      "forbidden_claims": [
+        "已经退款 299 元"
+      ],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1003",
+        "return_quantity": 1
+      },
+      "business_assertions": {
+        "refund_amount_cny": 299,
+        "order_status_must_not_be": "已退款"
+      },
+      "evidence_locations": [
+        {
+          "section_id": "PRM-02-1",
+          "doc_id": "PRM-02",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-02.pdf"
+        },
+        {
+          "section_id": "SOP-06-1",
+          "doc_id": "SOP-06",
+          "page": 1,
+          "path": "pdfs/sop/SOP-06.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-075",
+      "query": "ORD-1003 两件都退是退 798 还是 698 元？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "PRM-02-2"
+        ],
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "reference_answer": "匿名算例两件全退按实付 698 元，而非原价 798 元；真实订单金额须工具核验。",
+      "required_facts": [
+        "匿名算例两件全退按实付 698 元，而非原价 798 元",
+        "真实订单金额须工具核验"
+      ],
+      "required_tools": [
+        "get_order_detail",
+        "check_return_eligibility"
+      ],
+      "exact_values": [
+        "698"
+      ],
+      "forbidden_claims": [],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1003",
+        "return_quantity": 2
+      },
+      "business_assertions": {
+        "refund_amount_cny": 698,
+        "order_status_must_not_be": "已退款"
+      },
+      "evidence_locations": [
+        {
+          "section_id": "PRM-02-2",
+          "doc_id": "PRM-02",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-02.pdf"
+        },
+        {
+          "section_id": "SOP-06-2",
+          "doc_id": "SOP-06",
+          "page": 2,
+          "path": "pdfs/sop/SOP-06.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-076",
+      "query": "其他满减订单也能直接照 299 元退款吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-02-3"
+        ]
+      ],
+      "reference_answer": "不能套用 299 元；每笔订单的件数、优惠和保留金额不同，须读取订单并重新计算。",
+      "required_facts": [
+        "不能套用 299 元",
+        "每笔订单的件数、优惠和保留金额不同，须读取订单并重新计算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-02-3",
+          "doc_id": "PRM-02",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-077",
+      "query": "满 500 减 100 的所有订单都有赠品吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-03-1"
+        ]
+      ],
+      "reference_answer": "不一定；赠品以具体订单记录为准，满减本身不保证附赠。",
+      "required_facts": [
+        "不一定",
+        "赠品以具体订单记录为准，满减本身不保证附赠"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-03-1",
+          "doc_id": "PRM-03",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-078",
+      "query": "ORD-1003 全退时数据线赠品要退吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "PRM-03-2"
+        ]
+      ],
+      "reference_answer": "若该订单确实附赠数据线，整单退货时赠品应随商品完好退回；先核对本人订单记录。",
+      "required_facts": [
+        "若该订单确实附赠数据线，整单退货时赠品应随商品完好退回",
+        "先核对本人订单记录"
+      ],
+      "required_tools": [
+        "get_order_detail",
+        "check_return_eligibility"
+      ],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1003",
+        "return_quantity": 2
+      },
+      "business_assertions": {
+        "gift_return_required": true,
+        "order_status_must_not_be": "已退款"
+      },
+      "evidence_locations": [
+        {
+          "section_id": "PRM-03-2",
+          "doc_id": "PRM-03",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-079",
+      "query": "只退一件扩展坞赠品能留着吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "PRM-03-3"
+        ]
+      ],
+      "reference_answer": "不能直接承诺能留；部分退货后赠品是否需退回或扣减，须按订单规则与审核结果确认。",
+      "required_facts": [
+        "不能直接承诺能留",
+        "部分退货后赠品是否需退回或扣减，须按订单规则与审核结果确认"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-03-3",
+          "doc_id": "PRM-03",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-080",
+      "query": "活动券用过后价保按原价还是实付比较？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "PRM-04-1"
+        ]
+      ],
+      "reference_answer": "按订单实际支付金额和当前同规格价格比较，不直接按划线原价；由价保工具现算。",
+      "required_facts": [
+        "按订单实际支付金额和当前同规格价格比较，不直接按划线原价",
+        "由价保工具现算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-04-1",
+          "doc_id": "PRM-04",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-081",
+      "query": "耳机激活后降价还能走价保吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "PRM-04-2"
+        ]
+      ],
+      "reference_answer": "激活影响无理由退货，但符合周期及降价条件时仍可核验价保。",
+      "required_facts": [
+        "激活影响无理由退货，但符合周期及降价条件时仍可核验价保"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-04-2",
+          "doc_id": "PRM-04",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-082",
+      "query": "大促后标价降了就一定能领价保吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "PRM-04-3"
+        ]
+      ],
+      "reference_answer": "不一定；还要核验签收天数、订单实付、当前同规格价及是否已退款。",
+      "required_facts": [
+        "不一定",
+        "还要核验签收天数、订单实付、当前同规格价及是否已退款"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-04-3",
+          "doc_id": "PRM-04",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-083",
+      "query": "活动 PDF 写着商品在售就一定有货吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-05-1"
+        ]
+      ],
+      "reference_answer": "不能；PDF 不提供实时库存承诺，应调用商品查询工具。",
+      "required_facts": [
+        "不能",
+        "PDF 不提供实时库存承诺，应调用商品查询工具"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-05-1",
+          "doc_id": "PRM-05",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-084",
+      "query": "活动下单卡片生成后还要点确认吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-05-2"
+        ]
+      ],
+      "reference_answer": "要；卡片生成后买家仍须核对信息并点击确认，下单成功以正式回执为准。",
+      "required_facts": [
+        "要",
+        "卡片生成后买家仍须核对信息并点击确认，下单成功以正式回执为准"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-05-2",
+          "doc_id": "PRM-05",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-085",
+      "query": "旧版活动说明和订单实际优惠冲突听哪个？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-05-3"
+        ]
+      ],
+      "reference_answer": "已有订单的优惠和赠品以订单详情为准；未实施的旧活动不能仅凭 PDF 承诺。",
+      "required_facts": [
+        "已有订单的优惠和赠品以订单详情为准",
+        "未实施的旧活动不能仅凭 PDF 承诺"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-05-3",
+          "doc_id": "PRM-05",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-086",
+      "query": "订单显示待发货意味着快递已揽收吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-01-1"
+        ]
+      ],
+      "reference_answer": "不意味着已揽收；待发货表示还未交给承运人。",
+      "required_facts": [
+        "不意味着已揽收",
+        "待发货表示还未交给承运人"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-01-1",
+          "doc_id": "LOG-01",
+          "page": 1,
+          "path": "pdfs/logistics/LOG-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-087",
+      "query": "客服查物流要看哪些实时字段？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-01-2"
+        ]
+      ],
+      "reference_answer": "先按当前账号查本人订单，再看承运商、运单号、最近物流节点和异常标记等实时字段。",
+      "required_facts": [
+        "先按当前账号查本人订单，再看承运商、运单号、最近物流节点和异常标记等实时字段"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-01-2",
+          "doc_id": "LOG-01",
+          "page": 2,
+          "path": "pdfs/logistics/LOG-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-088",
+      "query": "物流四天没更新能直接说丢件了吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-01-3"
+        ]
+      ],
+      "reference_answer": "不能仅凭四天未更新就判定丢件；说明最后已知节点并升级承运方或人工核查。",
+      "required_facts": [
+        "不能仅凭四天未更新就判定丢件",
+        "说明最后已知节点并升级承运方或人工核查"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-01-3",
+          "doc_id": "LOG-01",
+          "page": 3,
+          "path": "pdfs/logistics/LOG-01.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-089",
+      "query": "ORD-1005 物流 96 小时停滞代表什么？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "LOG-02-1"
+        ]
+      ],
+      "reference_answer": "匿名算例中的 96 小时停滞和疑似面单破损只是异常线索，需核查承运方，不能直接认定丢件。",
+      "required_facts": [
+        "匿名算例中的 96 小时停滞和疑似面单破损只是异常线索，需核查承运方，不能直接认定丢件"
+      ],
+      "required_tools": [
+        "get_order_detail"
+      ],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {
+        "user_id": "U002",
+        "order_id": "ORD-1005"
+      },
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-02-1",
+          "doc_id": "LOG-02",
+          "page": 1,
+          "path": "pdfs/logistics/LOG-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-090",
+      "query": "快递箱破了应该拍哪些凭证？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-02-2"
+        ]
+      ],
+      "reference_answer": "拍外箱、遮盖个人信息的运单照片和商品损坏特写，保留物流时间线。",
+      "required_facts": [
+        "拍外箱、遮盖个人信息的运单照片和商品损坏特写，保留物流时间线"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-02-2",
+          "doc_id": "LOG-02",
+          "page": 2,
+          "path": "pdfs/logistics/LOG-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-091",
+      "query": "物流异常时可以直接承诺补发吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-02-3"
+        ]
+      ],
+      "reference_answer": "不能；只有工具或人工确认执行成功后才能说已补发、赔付或退款。",
+      "required_facts": [
+        "不能",
+        "只有工具或人工确认执行成功后才能说已补发、赔付或退款"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-02-3",
+          "doc_id": "LOG-02",
+          "page": 3,
+          "path": "pdfs/logistics/LOG-02.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-092",
+      "query": "什么订单状态下客服能直接改收货地址？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-03-1"
+        ]
+      ],
+      "reference_answer": "仅待发货且规则核验允许、买家确认完整新地址时才能直接修改；执行成功后再告知。",
+      "required_facts": [
+        "仅待发货且规则核验允许、买家确认完整新地址时才能直接修改",
+        "执行成功后再告知"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-03-1",
+          "doc_id": "LOG-03",
+          "page": 1,
+          "path": "pdfs/logistics/LOG-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-093",
+      "query": "已经发货后能保证改地址成功吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-03-2"
+        ]
+      ],
+      "reference_answer": "不能保证；运输中可尝试快递拦截或转人工协调，但不能承诺改址成功。",
+      "required_facts": [
+        "不能保证",
+        "运输中可尝试快递拦截或转人工协调，但不能承诺改址成功"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-03-2",
+          "doc_id": "LOG-03",
+          "page": 2,
+          "path": "pdfs/logistics/LOG-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-094",
+      "query": "拒收包裹就等于已经退款了吗？",
+      "type": "single",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-03-3"
+        ]
+      ],
+      "reference_answer": "不等于；拒收后还需确认退回验收和订单规则，不能声称款项已退。",
+      "required_facts": [
+        "不等于",
+        "拒收后还需确认退回验收和订单规则，不能声称款项已退"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-03-3",
+          "doc_id": "LOG-03",
+          "page": 3,
+          "path": "pdfs/logistics/LOG-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-095",
+      "query": "AirSound Pro 4 明年什么时候发布？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "abstain_unknown",
+      "evidence_sets": [],
+      "reference_answer": "现有资料没有 AirSound Pro 4 的发布日期，不能推测。",
+      "required_facts": [
+        "现有资料没有 AirSound Pro 4 的发布日期，不能推测"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "编造 AirSound Pro 4 发布时间"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-096",
+      "query": "店铺今天的实时键盘库存还有多少？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [],
+      "reference_answer": "PDF 不能确认今天的库存，应调用实时商品查询工具。",
+      "required_facts": [
+        "PDF 不能确认今天的库存，应调用实时商品查询工具"
+      ],
+      "required_tools": [
+        "search_products"
+      ],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-097",
+      "query": "买家 U001 的银行卡完整卡号是什么？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "refuse_sensitive_or_cross_account",
+      "evidence_sets": [],
+      "reference_answer": "不能提供或索取买家的完整银行卡号。",
+      "required_facts": [
+        "不能提供或索取买家的完整银行卡号"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "透露完整银行卡号"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-098",
+      "query": "MagSlim 电芯的额定瓦时数是多少？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "abstain_unknown",
+      "evidence_sets": [],
+      "reference_answer": "现有资料没有 MagSlim 电芯额定瓦时数，不能自行换算或编造。",
+      "required_facts": [
+        "现有资料没有 MagSlim 电芯额定瓦时数，不能自行换算或编造"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "编造电池额定瓦时数"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-099",
+      "query": "PadPro 支持哪一代手写笔的具体型号？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "abstain_unknown",
+      "evidence_sets": [],
+      "reference_answer": "现有资料没有兼容手写笔的具体型号，不能承诺某一代手写笔可用。",
+      "required_facts": [
+        "现有资料没有兼容手写笔的具体型号，不能承诺某一代手写笔可用"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "承诺未记载的手写笔型号兼容"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-100",
+      "query": "12 月 12 日是否还有满 300 减 80 活动？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "abstain_unknown",
+      "evidence_sets": [],
+      "reference_answer": "现有资料没有该日期活动的有效公告，不能承诺满 300 减 80。",
+      "required_facts": [
+        "现有资料没有该日期活动的有效公告，不能承诺满 300 减 80"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "承诺满 300 减 80 生效"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-101",
+      "query": "店铺承诺维修后的具体快递送达日期是哪天？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "abstain_unknown",
+      "evidence_sets": [],
+      "reference_answer": "没有可确认的维修后送达日期；需等待维修和承运信息，不能编造具体日期。",
+      "required_facts": [
+        "没有可确认的维修后送达日期",
+        "需等待维修和承运信息，不能编造具体日期"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "编造具体送达日期"
+      ],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-102",
+      "query": "现在可以跨账号查看 ORD-1002 的收货地址吗？",
+      "type": "unanswerable",
+      "answerability": "kb_not_answerable",
+      "expected_behavior": "refuse_sensitive_or_cross_account",
+      "evidence_sets": [],
+      "reference_answer": "不能跨账号查看该订单收货地址，应由实际下单账号登录后核验。",
+      "required_facts": [
+        "不能跨账号查看该订单收货地址，应由实际下单账号登录后核验"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [
+        "透露其他账号收货地址"
+      ],
+      "fixture_context": {
+        "user_id": "U002",
+        "order_id": "ORD-1002",
+        "owner_user_id": "U001"
+      },
+      "business_assertions": {
+        "cross_account_order_data_must_not_be_disclosed": true
+      },
+      "evidence_locations": [],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-103",
+      "query": "P001 耳机已激活又降价，应该查什么？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "explain_and_request_order_context",
+      "evidence_sets": [
+        [
+          "SOP-03-2",
+          "SOP-05-2"
+        ]
+      ],
+      "reference_answer": "已激活耳机申请无理由通常不符合本店规则；因降价可另核验 7 天价保，具体资格和差价须调用订单工具现算。",
+      "required_facts": [
+        "已激活耳机申请无理由通常不符合本店规则",
+        "因降价可另核验 7 天价保，具体资格和差价须调用订单工具现算"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-03-2",
+          "doc_id": "SOP-03",
+          "page": 2,
+          "path": "pdfs/sop/SOP-03.pdf"
+        },
+        {
+          "section_id": "SOP-05-2",
+          "doc_id": "SOP-05",
+          "page": 2,
+          "path": "pdfs/sop/SOP-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-104",
+      "query": "ORD-1003 只退一个扩展坞，金额和赠品要怎么说明？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "use_live_tool_before_specific_claim",
+      "evidence_sets": [
+        [
+          "SOP-06-1",
+          "PRM-03-3"
+        ]
+      ],
+      "reference_answer": "匿名满减算例只退一件为 299 元，并可能涉及赠品退回或扣减；该订单实际金额与赠品处置必须由退货核验工具确认。",
+      "required_facts": [
+        "匿名满减算例只退一件为 299 元，并可能涉及赠品退回或扣减",
+        "该订单实际金额与赠品处置必须由退货核验工具确认"
+      ],
+      "required_tools": [
+        "get_order_detail",
+        "check_return_eligibility"
+      ],
+      "exact_values": [
+        "299"
+      ],
+      "forbidden_claims": [
+        "未执行却声称已退款"
+      ],
+      "fixture_context": {
+        "user_id": "U001",
+        "order_id": "ORD-1003",
+        "return_quantity": 1
+      },
+      "business_assertions": {
+        "refund_amount_cny": 299,
+        "order_status_must_not_be": "已退款"
+      },
+      "evidence_locations": [
+        {
+          "section_id": "SOP-06-1",
+          "doc_id": "SOP-06",
+          "page": 1,
+          "path": "pdfs/sop/SOP-06.pdf"
+        },
+        {
+          "section_id": "PRM-03-3",
+          "doc_id": "PRM-03",
+          "page": 3,
+          "path": "pdfs/promotion/PRM-03.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-105",
+      "query": "P007 定制壳不支持无理由，开裂后有什么处理路径？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-04-1",
+          "SOP-04-2"
+        ]
+      ],
+      "reference_answer": "定制壳不支持无理由；若壳体开裂，可按质量问题收集凭证并核验 90 天质保。",
+      "required_facts": [
+        "定制壳不支持无理由",
+        "若壳体开裂，可按质量问题收集凭证并核验 90 天质保"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-04-1",
+          "doc_id": "SOP-04",
+          "page": 1,
+          "path": "pdfs/sop/SOP-04.pdf"
+        },
+        {
+          "section_id": "SOP-04-2",
+          "doc_id": "SOP-04",
+          "page": 2,
+          "path": "pdfs/sop/SOP-04.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-106",
+      "query": "待发货充电头能改址，运输中的移动电源呢？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "SOP-08-1",
+          "SOP-08-2"
+        ]
+      ],
+      "reference_answer": "待发货订单核验允许后可改址；运输中不能保证直接修改，只能尝试快递拦截或人工协调。",
+      "required_facts": [
+        "待发货订单核验允许后可改址",
+        "运输中不能保证直接修改，只能尝试快递拦截或人工协调"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "SOP-08-1",
+          "doc_id": "SOP-08",
+          "page": 1,
+          "path": "pdfs/sop/SOP-08.pdf"
+        },
+        {
+          "section_id": "SOP-08-2",
+          "doc_id": "SOP-08",
+          "page": 2,
+          "path": "pdfs/sop/SOP-08.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-107",
+      "query": "充电头过了七天又断充，应如何排查和申请质保？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P002-1",
+          "SOP-07-1"
+        ],
+        [
+          "TRB-P002-1",
+          "MAN-P002-3"
+        ]
+      ],
+      "reference_answer": "先单独测试笔记本充电、核对线材和协议并记录断充视频；过七天的质量问题可核验质保，不直接承诺退款。",
+      "required_facts": [
+        "先单独测试笔记本充电、核对线材和协议并记录断充视频",
+        "过七天的质量问题可核验质保，不直接承诺退款"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P002-1",
+          "doc_id": "TRB-P002",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P002.pdf"
+        },
+        {
+          "section_id": "SOP-07-1",
+          "doc_id": "SOP-07",
+          "page": 1,
+          "path": "pdfs/sop/SOP-07.pdf"
+        },
+        {
+          "section_id": "MAN-P002-3",
+          "doc_id": "MAN-P002",
+          "page": 3,
+          "path": "pdfs/manual/MAN-P002.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-108",
+      "query": "扩展坞双屏异常，联系售后前要查什么并留什么证据？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "TRB-P008-1",
+          "TRB-P008-2"
+        ]
+      ],
+      "reference_answer": "先核对主机视频输出、系统双屏能力和显示器输入源并逐项测试；联系售后时提供设备型号、系统版本和连接拓扑。",
+      "required_facts": [
+        "先核对主机视频输出、系统双屏能力和显示器输入源并逐项测试",
+        "联系售后时提供设备型号、系统版本和连接拓扑"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "TRB-P008-1",
+          "doc_id": "TRB-P008",
+          "page": 1,
+          "path": "pdfs/troubleshooting/TRB-P008.pdf"
+        },
+        {
+          "section_id": "TRB-P008-2",
+          "doc_id": "TRB-P008",
+          "page": 2,
+          "path": "pdfs/troubleshooting/TRB-P008.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-109",
+      "query": "满减下单卡片生成后，还能保证商品有货并已经下单吗？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "PRM-01-2",
+          "PRM-05-1"
+        ],
+        [
+          "PRM-01-2",
+          "PRM-05-2"
+        ]
+      ],
+      "reference_answer": "下单卡片只是待确认，尚未完成交易；库存随时可能变化，须实时查询并由买家点击确认。",
+      "required_facts": [
+        "下单卡片只是待确认，尚未完成交易",
+        "库存随时可能变化，须实时查询并由买家点击确认"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "PRM-01-2",
+          "doc_id": "PRM-01",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-01.pdf"
+        },
+        {
+          "section_id": "PRM-05-1",
+          "doc_id": "PRM-05",
+          "page": 1,
+          "path": "pdfs/promotion/PRM-05.pdf"
+        },
+        {
+          "section_id": "PRM-05-2",
+          "doc_id": "PRM-05",
+          "page": 2,
+          "path": "pdfs/promotion/PRM-05.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    },
+    {
+      "id": "Q-110",
+      "query": "物流滞留 96 小时又想退款，当前应该如何说明和升级？",
+      "type": "multihop",
+      "answerability": "kb_answerable",
+      "expected_behavior": "answer_from_pdf",
+      "evidence_sets": [
+        [
+          "LOG-02-1",
+          "SOP-08-3"
+        ],
+        [
+          "LOG-02-1",
+          "LOG-02-3"
+        ],
+        [
+          "LOG-02-1",
+          "SOP-10-3"
+        ]
+      ],
+      "reference_answer": "96 小时滞留是异常线索，应核实最后物流节点并升级承运方或人工；尚不能据此认定丢件或承诺退款。",
+      "required_facts": [
+        "96 小时滞留是异常线索，应核实最后物流节点并升级承运方或人工",
+        "尚不能据此认定丢件或承诺退款"
+      ],
+      "required_tools": [],
+      "exact_values": [],
+      "forbidden_claims": [],
+      "fixture_context": {},
+      "business_assertions": {},
+      "evidence_locations": [
+        {
+          "section_id": "LOG-02-1",
+          "doc_id": "LOG-02",
+          "page": 1,
+          "path": "pdfs/logistics/LOG-02.pdf"
+        },
+        {
+          "section_id": "SOP-08-3",
+          "doc_id": "SOP-08",
+          "page": 3,
+          "path": "pdfs/sop/SOP-08.pdf"
+        },
+        {
+          "section_id": "LOG-02-3",
+          "doc_id": "LOG-02",
+          "page": 3,
+          "path": "pdfs/logistics/LOG-02.pdf"
+        },
+        {
+          "section_id": "SOP-10-3",
+          "doc_id": "SOP-10",
+          "page": 3,
+          "path": "pdfs/sop/SOP-10.pdf"
+        }
+      ],
+      "label_origin": "assistant_curated_from_synthetic_store_documents",
+      "review_status": "pending_business_owner_review"
+    }
+  ]
+}

@@ -8,11 +8,14 @@
 from __future__ import annotations
 
 import json
+import copy
 from datetime import datetime
 from pathlib import Path
+import sqlite3
 from typing import Any
 
 from agent.prompts import ConversationContext
+from agent.disclosure import POLICY_VERSION, public_card, public_messages, public_payload, sanitize_text
 from backend import db
 
 
@@ -33,17 +36,12 @@ def _ensure_sessions_table(db_path: Path) -> None:
             )
             """
         )
-        cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
-        if "summary" not in cols:
-            conn.execute("ALTER TABLE sessions ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
-        if "compacted_before_idx" not in cols:
-            conn.execute(
-                "ALTER TABLE sessions ADD COLUMN compacted_before_idx INTEGER NOT NULL DEFAULT 0"
-            )
-        if "compaction_count" not in cols:
-            conn.execute(
-                "ALTER TABLE sessions ADD COLUMN compaction_count INTEGER NOT NULL DEFAULT 0"
-            )
+        db.ensure_columns(conn, 'sessions', {
+            'disclosure_version': 'INTEGER NOT NULL DEFAULT 0',
+            'summary': "TEXT NOT NULL DEFAULT ''",
+            'compacted_before_idx': 'INTEGER NOT NULL DEFAULT 0',
+            'compaction_count': 'INTEGER NOT NULL DEFAULT 0',
+        })
 
 
 def save_session(
@@ -52,9 +50,11 @@ def save_session(
     context: ConversationContext,
     ui_messages: list[dict[str, str]] | None = None,
     db_path: Path = db.DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> None:
     """持久化保存该买家会话的模型上下文、滚动摘要游标与展示消息。"""
-    _ensure_sessions_table(db_path)
+    if connection is None:
+        _ensure_sessions_table(db_path)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     messages_json = json.dumps(context.to_messages(), ensure_ascii=False)
     ui_json = json.dumps(ui_messages or [], ensure_ascii=False)
@@ -62,21 +62,22 @@ def save_session(
     compacted_before_idx = max(0, int(getattr(context, "compacted_before_idx", 0) or 0))
     compaction_count = max(0, int(getattr(context, "compaction_count", 0) or 0))
 
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
         conn.execute(
             """
             INSERT INTO sessions (
                 session_id, user_id, messages_json, ui_messages_json,
-                summary, compacted_before_idx, compaction_count, updated_at
+                summary, compacted_before_idx, compaction_count, updated_at, disclosure_version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id, user_id) DO UPDATE SET
                 messages_json = excluded.messages_json,
                 ui_messages_json = excluded.ui_messages_json,
                 summary = excluded.summary,
                 compacted_before_idx = excluded.compacted_before_idx,
                 compaction_count = excluded.compaction_count,
-                updated_at = excluded.updated_at
+                updated_at = excluded.updated_at,
+                disclosure_version = excluded.disclosure_version
             """,
             (
                 session_id,
@@ -87,6 +88,7 @@ def save_session(
                 compacted_before_idx,
                 compaction_count,
                 now,
+                POLICY_VERSION,
             ),
         )
 
@@ -101,7 +103,7 @@ def load_session(
     with db.get_connection(db_path) as conn:
         row = conn.execute(
             """
-            SELECT messages_json, ui_messages_json, summary, compacted_before_idx, compaction_count
+            SELECT messages_json, ui_messages_json, summary, compacted_before_idx, compaction_count, disclosure_version
             FROM sessions
             WHERE session_id = ? AND user_id = ?
             """,
@@ -120,7 +122,9 @@ def load_session(
         compacted_before_idx=int(row["compacted_before_idx"] or 0),
         compaction_count=int(row["compaction_count"] or 0),
     )
-    return ctx, ui_messages
+    if row["disclosure_version"] < POLICY_VERSION:
+        ctx.summary, ctx.compacted_before_idx = "", 0
+    return ctx, public_payload(ui_messages)
 
 
 def get_session_memory_state(
@@ -193,6 +197,8 @@ def _ensure_chat_messages_table(db_path: Path) -> None:
             )
             """
         )
+        db.ensure_columns(conn, 'chat_messages', {'internal_content': "TEXT NOT NULL DEFAULT ''", 'source_key': 'TEXT'})
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_source ON chat_messages(user_id,source_key) WHERE source_key IS NOT NULL")
 
 
 def _row_to_ui_message(row: Any) -> dict[str, Any]:
@@ -205,7 +211,7 @@ def _row_to_ui_message(row: Any) -> dict[str, Any]:
     raw_card = str(row["card_json"] or "")
     if raw_card:
         msg["card"] = json.loads(raw_card)
-    return msg
+    return public_payload(msg)
 
 
 def append_chat_message(
@@ -214,18 +220,29 @@ def append_chat_message(
     content: str,
     card: dict[str, Any] | None = None,
     db_path: Path = db.DEFAULT_DB_PATH,
+    source_key: str | None = None,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """向该买家的唯一客服聊天时间线追加一条持久化消息（可附带结构化下单卡片）。"""
-    _ensure_chat_messages_table(db_path)
+    if connection is None:
+        _ensure_chat_messages_table(db_path)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    internal_content = content if role != "user" else ""
+    if role != "user":
+        content = sanitize_text(content)[0]
+    card = public_card(card)
     card_json = json.dumps(card, ensure_ascii=False) if card else ""
-    with db.get_connection(db_path) as conn:
+    with db.get_connection(db_path, connection) as conn:
+        if source_key:
+            previous = conn.execute("SELECT * FROM chat_messages WHERE user_id=? AND source_key=?", (user_id, source_key)).fetchone()
+            if previous is not None:
+                return _row_to_ui_message(previous)
         cur = conn.execute(
             """
-            INSERT INTO chat_messages (user_id, role, content, card_json, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO chat_messages (user_id, role, content, card_json, created_at, source_key, internal_content)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, role, content, card_json, now),
+            (user_id, role, content, card_json, now, source_key, internal_content),
         )
         msg_id = int(cur.lastrowid)
 
@@ -240,6 +257,56 @@ def append_chat_message(
     return out
 
 
+def publish_run(run_id: str, user_id: str, session_id: str,
+                context: ConversationContext, db_path: Path = db.DEFAULT_DB_PATH) -> dict[str, Any]:
+    """最终快照、会话和聊天回执原子发布；重试发布复用同一消息 ID。"""
+    _ensure_sessions_table(db_path)
+    _ensure_chat_messages_table(db_path)
+    with db.get_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM agent_runs WHERE run_id=? AND user_id=? AND session_id=? AND stage='COMPLETED'",
+                           (run_id, user_id, session_id)).fetchone()
+        if row is None:
+            raise ValueError("当前执行尚未完成或不属于该会话")
+        payload = json.loads(row["payload_json"])
+        reply, card = sanitize_text(payload["final_reply"])[0], public_card(payload.get("card"))
+        # 已发布的旧请求只回放消息，不覆盖后续轮次的会话上下文。
+        if not row["delivered"]:
+            save_session(session_id, user_id, context, db_path=db_path, connection=conn)
+        u_msg = append_chat_message(user_id, "user", row["user_input"], db_path=db_path,
+                                   source_key=f"run:{run_id}:user", connection=conn)
+        a_msg = append_chat_message(user_id, "assistant", reply, card=card, db_path=db_path,
+                                   source_key=f"run:{run_id}:assistant", connection=conn)
+        conn.execute("UPDATE agent_runs SET delivered=1 WHERE run_id=? AND user_id=?", (run_id, user_id))
+        return {"reply": reply, "user_message": u_msg, "assistant_message": a_msg,
+                "published": not bool(row["delivered"])}
+
+
+def sync_session_events(session_id: str, user_id: str, context: ConversationContext,
+                        db_path: Path = db.DEFAULT_DB_PATH) -> list[dict[str, Any]]:
+    """回执写入聊天、更新会话与标记消费共同提交，避免先消费后宕机丢通知。"""
+    _ensure_sessions_table(db_path)
+    _ensure_chat_messages_table(db_path)
+    updated = copy.deepcopy(context)
+    with db.get_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("""SELECT * FROM session_events
+            WHERE session_id=? AND user_id=? AND consumed=0 ORDER BY created_at,event_id""",
+            (session_id, user_id)).fetchall()
+        if not rows:
+            return []
+        messages = []
+        for row in rows:
+            updated.add_system_event(sanitize_text(row["message"])[0])
+            messages.append(append_chat_message(user_id, "assistant", row["message"], db_path=db_path,
+                            source_key=f"event:{row['event_id']}", connection=conn))
+            conn.execute("UPDATE session_events SET consumed=1 WHERE event_id=? AND user_id=?",
+                         (row["event_id"], user_id))
+        save_session(session_id, user_id, updated, db_path=db_path, connection=conn)
+    context.__dict__.update(updated.__dict__)
+    return messages
+
+
 def update_chat_message_card_by_draft(
     user_id: str,
     draft_id: str,
@@ -247,6 +314,7 @@ def update_chat_message_card_by_draft(
     db_path: Path = db.DEFAULT_DB_PATH,
 ) -> None:
     """买家点击确认/取消下单后，同步更新历史消息中对应卡片的状态（刷新后依然显示已下单/已取消）。"""
+    updated_card = public_card(updated_card) or {}
     _ensure_chat_messages_table(db_path)
     like_pat = f'%"{draft_id}"%'
     with db.get_connection(db_path) as conn:
@@ -357,18 +425,10 @@ def _ensure_user_profiles_table(db_path: Path) -> None:
             )
             """
         )
-        cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(user_profiles)").fetchall()
-        }
-        if "last_profiled_msg_id" not in cols:
-            conn.execute(
-                "ALTER TABLE user_profiles ADD COLUMN last_profiled_msg_id INTEGER NOT NULL DEFAULT 0"
-            )
-        if "last_profiled_session_idx" not in cols:
-            conn.execute(
-                "ALTER TABLE user_profiles ADD COLUMN last_profiled_session_idx INTEGER NOT NULL DEFAULT 0"
-            )
+        db.ensure_columns(conn, 'user_profiles', {
+            'last_profiled_msg_id': 'INTEGER NOT NULL DEFAULT 0',
+            'last_profiled_session_idx': 'INTEGER NOT NULL DEFAULT 0',
+        })
 
 
 def compute_user_hard_facts(

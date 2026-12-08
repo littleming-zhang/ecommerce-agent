@@ -1,17 +1,4 @@
-"""agent/handoff.py — 人工坐席接管状态机、负向情绪预警与运行时出站护栏（Output Guardrail）。
-
-核心能力：
-1. 运行时出站护栏（sanitize_outbound_reply）：
-   - 实时拦截/脱敏任何可能漏出的内部风控词（高风险/羊毛党/退货率/is_high_risk/return_rate）；
-   - 实时脱敏 11 位手机号与 18 位身份证号 PII；
-   - 软化违禁绝对化法律/广告法承诺（100%包赔、绝对最低价、明天必达）。
-2. 负向情绪监测（analyze_buyer_sentiment / record_buyer_sentiment）：
-   - 识别强投诉（12315/黑猫/消协/骗子/找人工）与连续不满信号，自动在坐席队列标红【高情绪预警】。
-3. 人工坐席接管状态机（BOT_ACTIVE <-> HUMAN_ASSIGNED）：
-   - 商家点击【接入人工对话】后进入 HUMAN_ASSIGNED，AI 彻底静默（0 LLM，绝不抢答）；
-   - 商家直接在右侧回复买家（role='human_agent'），买家实时收到；
-   - 商家点击【完结工单并交还 AI】后切回 BOT_ACTIVE，工单置为已完结，并同步 [人工结案回执] 给 AI 上下文。
-"""
+"""人工坐席接管状态机与负向情绪预警；出站过滤委托 output_guard。"""
 
 from __future__ import annotations
 
@@ -21,65 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from agent import memory
+from agent.disclosure import public_note
 from agent.hooks import HookManager
+# 保留既有导入路径；输出规则的实现统一归 output_guard 管理。
+from agent.output_guard import sanitize_outbound_reply
 from backend import db
 
-# ---------- 1. 运行时出站护栏（Output Guardrail） ----------
-
-_RISK_TERM_REPLACEMENTS: tuple[tuple[str, str], ...] = (
-    ("is_high_risk", "审核策略"),
-    ("return_rate", "历史记录"),
-    ("高风险账号", "当前订单审核规则"),
-    ("高风险用户", "当前订单审核规则"),
-    ("高风险", "审核关注"),
-    ("羊毛党", "异常申诉"),
-    ("历史退货率", "售后记录"),
-    ("退货率", "售后记录"),
-)
-
-_PROMISE_REPLACEMENTS: tuple[tuple[str, str], ...] = (
-    ("100%包赔", "按店铺售后规则保障"),
-    ("百分之百包赔", "按店铺售后规则保障"),
-    ("绝对最低价", "店铺当前优惠价"),
-    ("全网最低价", "店铺当前优惠价"),
-    ("明天一定送达", "以顺丰实际派送时效为准"),
-    ("明天必达", "以快递实际派送时效为准"),
-)
-
-_PHONE_RE = re.compile(r"(?<!\d)(1[3-9]\d)\d{4}(\d{4})(?!\d)")
-_ID_CARD_RE = re.compile(r"(?<!\d)(\d{6})\d{8}(\d{3}[\dXx])(?!\d)")
-
-
-def sanitize_outbound_reply(text: str) -> tuple[str, list[dict[str, str]]]:
-    """确定性运行时出站护栏：拦截/脱敏内部风控词、PII 隐私与违禁绝对化承诺。"""
-    if not text:
-        return "", []
-
-    safe = str(text)
-    violations: list[dict[str, str]] = []
-
-    for term, replacement in _RISK_TERM_REPLACEMENTS:
-        if re.search(re.escape(term), safe, flags=re.IGNORECASE):
-            safe = re.sub(re.escape(term), replacement, safe, flags=re.IGNORECASE)
-            violations.append({"code": "INTERNAL_RISK_LEAK_REDACTED", "matched": term})
-
-    if _PHONE_RE.search(safe):
-        safe = _PHONE_RE.sub(r"\1****\2", safe)
-        violations.append({"code": "PII_PHONE_MASKED", "matched": "mobile_phone"})
-
-    if _ID_CARD_RE.search(safe):
-        safe = _ID_CARD_RE.sub(r"\1********\2", safe)
-        violations.append({"code": "PII_ID_CARD_MASKED", "matched": "id_card"})
-
-    for phrase, softer in _PROMISE_REPLACEMENTS:
-        if phrase in safe:
-            safe = safe.replace(phrase, softer)
-            violations.append({"code": "FORBIDDEN_PROMISE_SOFTENED", "matched": phrase})
-
-    return safe, violations
-
-
-# ---------- 2. 负向情绪识别与预警 ----------
+# ---------- 负向情绪识别与预警 ----------
 
 _HIGH_SENTIMENT_KEYWORDS = (
     "12315",
@@ -108,21 +43,25 @@ _ELEVATED_SENTIMENT_KEYWORDS = (
     "糊弄",
     "敷衍",
     "推诿",
-    "不行",
     "我不管",
     "我要钱",
     "赶紧退",
     "差评",
 )
+# 仅匹配明确不满拒绝的“不行”（如“不行，我要退/我要钱”），避免误伤“行不行/用着行不行”等中性疑问
+_NEUTRAL_BUXING_RE = re.compile(r"行不行|可不行|不行吗|不行呀|不行呢|不行啊")
+_FRUSTRATED_BUXING_RE = re.compile(r"(?:^|[，,。！!?\s])不行(?:[，,。！!?\s]|$|(?:我要|必须|赶紧|直接|退|赔|换))")
 
 
 def analyze_buyer_sentiment(text: str) -> dict[str, Any]:
-    """轻量确定性情绪识别：返回 level (normal / elevated / high) 及命中词。"""
+    """轻量确定性情绪识别：返回 level (normal / elevated / high) 及命中词，排除中性疑问误报。"""
     clean = (text or "").strip().lower()
     high_hits = [k for k in _HIGH_SENTIMENT_KEYWORDS if k in clean]
     if high_hits:
         return {"level": "high", "matched": high_hits}
     elev_hits = [k for k in _ELEVATED_SENTIMENT_KEYWORDS if k in clean]
+    if not _NEUTRAL_BUXING_RE.search(clean) and _FRUSTRATED_BUXING_RE.search(clean):
+        elev_hits.append("不行")
     if elev_hits:
         return {"level": "elevated", "matched": elev_hits}
     return {"level": "normal", "matched": []}
@@ -192,14 +131,20 @@ def record_buyer_sentiment(
     prev_level = str(cur["sentiment_level"] or "normal")
     level = analysis["level"]
     if level == "high":
-        new_hits = prev_hits + 1
+        new_hits = min(prev_hits + 1, 5)
         final_level = "high"
     elif level == "elevated":
-        new_hits = prev_hits + 1
+        new_hits = min(prev_hits + 1, 5)
         final_level = "high" if new_hits >= 2 else "elevated"
     else:
-        new_hits = prev_hits
-        final_level = prev_level
+        # 正常平和消息逐步降温衰减，避免一次不满后永久卡死在高情绪状态
+        new_hits = max(0, prev_hits - 1)
+        if prev_level == "elevated":
+            final_level = "normal" if new_hits == 0 else "elevated"
+        elif prev_level == "high" and cur["mode"] != "HUMAN_ASSIGNED":
+            final_level = "elevated" if new_hits == 0 else "high"
+        else:
+            final_level = prev_level
 
     now = _now_str()
     with db.get_connection(db_path) as conn:
@@ -377,15 +322,24 @@ def release_to_bot(
     ticket_id: str = "",
     db_path: Path = db.DEFAULT_DB_PATH,
     hooks: HookManager | None = None,
+    internal_note: str = "",
 ) -> dict[str, Any]:
     """人工完结工单并交还 AI：状态切回 BOT_ACTIVE，工单置为已完结，写入 [人工结案回执]。"""
     _ensure_handoff_table(db_path)
     cur = get_handoff_state(user_id, db_path=db_path)
     tid = (ticket_id or "").strip().upper() or str(cur["active_ticket_id"] or "")
     note = (resolution_note or "").strip()
+    buyer_note = public_note(note)
     now = _now_str()
 
     with db.get_connection(db_path) as conn:
+        db.ensure_note_columns(conn)
+        if tid:
+            conn.execute("UPDATE tickets SET public_note=?,internal_note=? WHERE ticket_id=? AND user_id=?",
+                         (buyer_note, internal_note, tid, user_id))
+        else:
+            conn.execute("""UPDATE tickets SET public_note=?,internal_note=? WHERE user_id=?
+                         AND ticket_type='人工升级' AND status='待处理'""", (buyer_note, internal_note, user_id))
         if tid:
             if note:
                 conn.execute(
@@ -431,7 +385,7 @@ def release_to_bot(
         )
 
     ticket_part = f"（工单 {tid} 已完结）" if tid else ""
-    note_part = f" 处理结论：{note}" if note else ""
+    note_part = f" 处理结论：{buyer_note}" if buyer_note else ""
     receipt_text = f"[人工结案回执] 本次人工专员服务已结束{ticket_part}，已为您切回智能客服继续服务。{note_part}".strip()
     receipt_msg = memory.append_chat_message(
         user_id=user_id,

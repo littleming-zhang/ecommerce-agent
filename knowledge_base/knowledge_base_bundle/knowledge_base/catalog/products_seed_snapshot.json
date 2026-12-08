@@ -1,0 +1,94 @@
+{
+  "as_of": "2026-12-02",
+  "warning": "价格和库存仅为隔离种子快照，实时值必须查询业务数据库",
+  "products": [
+    {
+      "product_id": "P001",
+      "name": "AirSound Pro 3 主动降噪蓝牙耳机",
+      "category": "音频耳机",
+      "price": 1899.0,
+      "stock": 42,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 1,
+      "warranty_days": 365,
+      "specs": "蓝牙5.4 / 48dB深度降噪 / USB-C快充 / 续航36小时 / 激活后不支持7天无理由 / 支持7天价保"
+    },
+    {
+      "product_id": "P002",
+      "name": "GaN 100W 四口氮化镓快充头",
+      "category": "充电配件",
+      "price": 199.0,
+      "stock": 120,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 0,
+      "warranty_days": 365,
+      "specs": "3C1A四口 / 单口最高100W PD3.1 / 折叠插脚 / 兼容MacBook与手机"
+    },
+    {
+      "product_id": "P003",
+      "name": "MagSlim 磁吸超薄移动电源 10000mAh",
+      "category": "充电配件",
+      "price": 249.0,
+      "stock": 65,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 0,
+      "warranty_days": 365,
+      "specs": "Qi2 15W磁吸无线充 + 30W有线快充 / 厚度13.8mm / 可上飞机"
+    },
+    {
+      "product_id": "P004",
+      "name": "ThunderBolt 4 全功能高速数据线 1.5m",
+      "category": "线材配件",
+      "price": 89.0,
+      "stock": 300,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 0,
+      "warranty_days": 365,
+      "specs": "40Gbps传输 / 240W快充 / 支持8K视频输出 / 编织抗拉线身"
+    },
+    {
+      "product_id": "P005",
+      "name": "KeyCraft 75 Pro 无线三模机械键盘",
+      "category": "外设键鼠",
+      "price": 699.0,
+      "stock": 0,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 0,
+      "warranty_days": 365,
+      "specs": "全铝机身 / Gasket结构 / 热插拔轴体 / 蓝牙+2.4G+有线三模（当前暂时缺货）"
+    },
+    {
+      "product_id": "P006",
+      "name": "PadPro 11英寸平板电脑 256GB",
+      "category": "平板电脑",
+      "price": 3299.0,
+      "stock": 15,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 1,
+      "warranty_days": 365,
+      "specs": "120Hz OLED屏 / 8核旗舰芯 / 支持手写笔 / 联网激活后不支持7天无理由 / 支持7天价保"
+    },
+    {
+      "product_id": "P007",
+      "name": "定制镭雕凯夫拉手机保护壳",
+      "category": "定制配件",
+      "price": 129.0,
+      "stock": 50,
+      "supports_7day_no_reason": 0,
+      "activation_voids_return": 0,
+      "warranty_days": 90,
+      "specs": "按买家指定文字激光镭雕定制 / 私人定制商品不支持7天无理由退货 / 90天质保"
+    },
+    {
+      "product_id": "P008",
+      "name": "DockMax 11合1 桌面扩展坞",
+      "category": "外设配件",
+      "price": 399.0,
+      "stock": 30,
+      "supports_7day_no_reason": 1,
+      "activation_voids_return": 0,
+      "warranty_days": 365,
+      "specs": "双4K HDMI / 千兆网口 / SD+TF双卡槽 / 100W PD供电"
+    }
+  ]
+}

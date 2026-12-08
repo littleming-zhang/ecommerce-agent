@@ -1,0 +1,87 @@
+{
+  "dataset": "C:\\Users\\z2\\.gemini\\antigravity\\scratch\\ecommerce-agent\\evals\\kb_annotation_candidates.json",
+  "label_status": "annotation_candidate_do_not_tune_or_claim_independent",
+  "split": "holdout",
+  "mode": "hybrid",
+  "selected_cases": 72,
+  "answerable_cases": 64,
+  "intent_groups": 36,
+  "unscored_behavior_counts": {
+    "unknown_or_refuse": 4,
+    "live_tool": 4
+  },
+  "single_count": 42,
+  "single_recall_at_1": 0.4762,
+  "single_recall_at_3": 0.881,
+  "single_recall_at_5": 0.9524,
+  "multi_count": 22,
+  "multi_complete_at_6": 0.9545,
+  "group_both_variants_pass_rate": 0.9062,
+  "retrieval_modes": {
+    "pdf_hybrid:text-embedding-v3:512": 64
+  },
+  "avg_search_ms_excludes_embedding_api": 30.19,
+  "p95_search_ms_excludes_embedding_api": 48.56,
+  "misses": [
+    {
+      "id": "H-087",
+      "intent_group": "single-044",
+      "query": "申请无理由之前，客服为什么还问激活和退几件？",
+      "expected": [
+        [
+          "SOP-02-1"
+        ]
+      ],
+      "got": [
+        "SOP-03-1",
+        "SOP-05-2",
+        "PRM-04-2",
+        "SOP-02-3",
+        "TRB-P001-2",
+        "SOP-02-1"
+      ]
+    },
+    {
+      "id": "H-090",
+      "intent_group": "single-045",
+      "query": "私人刻字壳与联网平板不适用无理由时还能走什么路径？",
+      "expected": [
+        [
+          "SOP-02-2"
+        ],
+        [
+          "SOP-03-1",
+          "SOP-04-1"
+        ]
+      ],
+      "got": [
+        "SOP-04-1",
+        "MAN-P007-2",
+        "TRB-P007-1",
+        "MAN-P006-2",
+        "SOP-04-2",
+        "MAN-P006-1"
+      ]
+    },
+    {
+      "id": "H-202",
+      "intent_group": "multi_evidence-007",
+      "query": "适配器有异味并掉电，安全动作和故障凭证分别是什么？",
+      "expected": [
+        [
+          "MAN-P002-3",
+          "TRB-P002-2"
+        ]
+      ],
+      "got": [
+        "TRB-P002-2",
+        "TRB-P006-2",
+        "TRB-P002-1",
+        "TRB-P008-1",
+        "TRB-P003-1",
+        "SOP-09-3"
+      ]
+    }
+  ],
+  "scope": "retrieval only; labels unreviewed; final answers, abstention, live tool safety and live API latency unscored"
+}

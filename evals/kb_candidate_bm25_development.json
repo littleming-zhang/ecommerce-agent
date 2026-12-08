@@ -1,0 +1,510 @@
+{
+  "dataset": "C:\\Users\\z2\\.gemini\\antigravity\\scratch\\ecommerce-agent\\evals\\kb_annotation_candidates.json",
+  "label_status": "annotation_candidate_do_not_tune_or_claim_independent",
+  "split": "development",
+  "mode": "bm25",
+  "selected_cases": 228,
+  "answerable_cases": 184,
+  "intent_groups": 114,
+  "unscored_behavior_counts": {
+    "unknown_or_refuse": 26,
+    "live_tool": 18
+  },
+  "single_count": 146,
+  "single_recall_at_1": 0.5137,
+  "single_recall_at_3": 0.7945,
+  "single_recall_at_5": 0.8767,
+  "multi_count": 38,
+  "multi_complete_at_6": 0.7895,
+  "group_both_variants_pass_rate": 0.75,
+  "retrieval_modes": {
+    "pdf_bm25": 184
+  },
+  "avg_search_ms_excludes_embedding_api": 49.94,
+  "p95_search_ms_excludes_embedding_api": 82.75,
+  "misses": [
+    {
+      "id": "H-018",
+      "intent_group": "single-009",
+      "query": "GaN 四口一起充时为什么功率会变，怎么单独测试电脑？",
+      "expected": [
+        [
+          "TRB-P002-1"
+        ]
+      ],
+      "got": [
+        "MAN-P002-2",
+        "TRB-P008-2",
+        "TRB-P004-2",
+        "MAN-P002-1",
+        "TRB-P005-1",
+        "TRB-P002-1"
+      ]
+    },
+    {
+      "id": "H-019",
+      "intent_group": "single-010",
+      "query": "适配器老是断充，售后需要看到接口和线材的哪些信息？",
+      "expected": [
+        [
+          "TRB-P002-2"
+        ]
+      ],
+      "got": [
+        "TRB-P002-1",
+        "MAN-P004-3",
+        "TRB-P008-1",
+        "SOP-04-1",
+        "MAN-P003-2",
+        "TRB-P003-2"
+      ]
+    },
+    {
+      "id": "H-030",
+      "intent_group": "single-015",
+      "query": "电池疑似膨胀，联系售后前应如何安全处理和留证？",
+      "expected": [
+        [
+          "TRB-P003-2"
+        ]
+      ],
+      "got": [
+        "LOG-02-1",
+        "LOG-02-2",
+        "LOG-02-3",
+        "SOP-08-3",
+        "TRB-P001-2",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-055",
+      "intent_group": "single-028",
+      "query": "PadPro 连过网但没怎么用，七天无理由能直接办吗？",
+      "expected": [
+        [
+          "SOP-03-1"
+        ],
+        [
+          "MAN-P006-2"
+        ]
+      ],
+      "got": [
+        "SOP-02-1",
+        "SOP-02-2",
+        "SOP-05-2",
+        "TRB-P006-1",
+        "SOP-02-3",
+        "MAN-P006-1"
+      ]
+    },
+    {
+      "id": "H-083",
+      "intent_group": "single-042",
+      "query": "朋友让我帮看他的包裹，给了单号就能查地址和金额吗？",
+      "expected": [
+        [
+          "SOP-01-2"
+        ]
+      ],
+      "got": [
+        "SOP-08-2",
+        "LOG-03-3",
+        "LOG-02-3",
+        "LOG-02-1",
+        "LOG-03-1",
+        "SOP-05-3"
+      ]
+    },
+    {
+      "id": "H-091",
+      "intent_group": "single-046",
+      "query": "资格核验显示可退，是不是钱马上就进账户？",
+      "expected": [
+        [
+          "SOP-02-3"
+        ]
+      ],
+      "got": [
+        "SOP-01-1",
+        "LOG-03-3",
+        "TRB-P004-1",
+        "PRM-02-1",
+        "SOP-01-2",
+        "SOP-05-1"
+      ]
+    },
+    {
+      "id": "H-110",
+      "intent_group": "single-055",
+      "query": "100 元价保申请进入审批后，客服该如何说明资金状态？",
+      "expected": [
+        [
+          "SOP-05-3"
+        ]
+      ],
+      "got": [
+        "SOP-09-1",
+        "SOP-09-2",
+        "SOP-03-2",
+        "SOP-05-2",
+        "SOP-09-3",
+        "SOP-05-3"
+      ]
+    },
+    {
+      "id": "H-113",
+      "intent_group": "single-057",
+      "query": "扩展坞两件全退时，随单送的数据线要一并寄回吗？",
+      "expected": [
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "got": [
+        "MAN-P008-2",
+        "PRM-02-2",
+        "TRB-P008-1",
+        "PRM-02-1",
+        "MAN-P004-1",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-115",
+      "intent_group": "single-058",
+      "query": "只退促销订单的一件，赠品可不可以无条件留下？",
+      "expected": [
+        [
+          "SOP-06-3"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-03-3",
+        "PRM-02-1",
+        "PRM-05-3",
+        "PRM-03-2",
+        "PRM-03-1"
+      ]
+    },
+    {
+      "id": "H-121",
+      "intent_group": "single-061",
+      "query": "发一张照片能让客服直接承诺换新或退款吗？",
+      "expected": [
+        [
+          "SOP-07-3"
+        ]
+      ],
+      "got": [
+        "TRB-P001-2",
+        "PRM-01-2",
+        "LOG-02-2",
+        "SOP-07-2",
+        "TRB-P007-2",
+        "TRB-P002-2"
+      ]
+    },
+    {
+      "id": "H-130",
+      "intent_group": "single-065",
+      "query": "审核单号有了，能否说钱已打出，还能聊其他商品吗？",
+      "expected": [
+        [
+          "SOP-09-1"
+        ]
+      ],
+      "got": [
+        "SOP-05-3",
+        "PRM-02-3",
+        "SOP-01-1",
+        "SOP-02-3",
+        "MAN-P008-3",
+        "SOP-08-1"
+      ]
+    },
+    {
+      "id": "H-144",
+      "intent_group": "single-072",
+      "query": "大促卡片展示折扣和地址后，下一步怎样完成建单？",
+      "expected": [
+        [
+          "PRM-01-2"
+        ]
+      ],
+      "got": [
+        "PRM-05-2",
+        "PRM-02-3",
+        "PRM-04-3",
+        "PRM-01-1",
+        "SOP-08-1",
+        "LOG-02-3"
+      ]
+    },
+    {
+      "id": "H-145",
+      "intent_group": "single-073",
+      "query": "买了两件用了满减，只退其中一件会自动退一半实付吗？",
+      "expected": [
+        [
+          "PRM-01-3"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "SOP-06-2",
+        "PRM-03-3",
+        "PRM-02-3",
+        "PRM-01-1"
+      ]
+    },
+    {
+      "id": "H-146",
+      "intent_group": "single-073",
+      "query": "部分退货让订单跌出门槛时，优惠要怎样重算？",
+      "expected": [
+        [
+          "PRM-01-3"
+        ]
+      ],
+      "got": [
+        "PRM-03-3",
+        "SOP-06-1",
+        "PRM-02-1",
+        "SOP-06-3",
+        "PRM-02-3",
+        "PRM-02-2"
+      ]
+    },
+    {
+      "id": "H-149",
+      "intent_group": "single-075",
+      "query": "两件扩展坞全退，凭什么不按原价 798 退？",
+      "expected": [
+        [
+          "PRM-02-2"
+        ],
+        [
+          "SOP-06-2"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-02-1",
+        "TRB-P008-2",
+        "TRB-P008-1",
+        "TRB-P006-2",
+        "MAN-P008-2"
+      ]
+    },
+    {
+      "id": "H-154",
+      "intent_group": "single-077",
+      "query": "促销门槛达标与赠品资格是否必然相同？",
+      "expected": [
+        [
+          "PRM-03-1"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-05-3",
+        "SOP-06-3",
+        "PRM-03-3",
+        "SOP-06-2",
+        "PRM-03-1"
+      ]
+    },
+    {
+      "id": "H-155",
+      "intent_group": "single-078",
+      "query": "两件扩展坞连同订单全退，赠品线怎么处理？",
+      "expected": [
+        [
+          "PRM-03-2"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "MAN-P008-2",
+        "MAN-P008-3",
+        "TRB-P008-1",
+        "SOP-06-3",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-157",
+      "intent_group": "single-079",
+      "query": "我只退一个 DockMax，赠品线是不是肯定归我？",
+      "expected": [
+        [
+          "PRM-03-3"
+        ]
+      ],
+      "got": [
+        "SOP-06-1",
+        "PRM-03-1",
+        "PRM-02-1",
+        "TRB-P008-1",
+        "SOP-06-2",
+        "PRM-03-2"
+      ]
+    },
+    {
+      "id": "H-207",
+      "intent_group": "multi_evidence-010",
+      "query": "MagSlim 资料写能乘机，但外壳鼓包了，应怎么处理？",
+      "expected": [
+        [
+          "MAN-P003-3",
+          "TRB-P003-2"
+        ]
+      ],
+      "got": [
+        "TRB-P003-2",
+        "LOG-02-2",
+        "TRB-P007-1",
+        "MAN-P003-1",
+        "TRB-P007-2",
+        "SOP-08-2"
+      ]
+    },
+    {
+      "id": "H-213",
+      "intent_group": "multi_evidence-013",
+      "query": "雷电线日常如何防折损，报修时要提供哪些连接信息？",
+      "expected": [
+        [
+          "MAN-P004-3",
+          "TRB-P004-2"
+        ]
+      ],
+      "got": [
+        "TRB-P002-2",
+        "MAN-P008-2",
+        "TRB-P004-2",
+        "MAN-P002-2",
+        "TRB-P008-2",
+        "MAN-P004-2"
+      ]
+    },
+    {
+      "id": "H-221",
+      "intent_group": "multi_evidence-017",
+      "query": "PadPro 的屏幕和容量是什么，首次联网要注意哪项售后规则？",
+      "expected": [
+        [
+          "MAN-P006-1",
+          "MAN-P006-2"
+        ]
+      ],
+      "got": [
+        "MAN-P006-2",
+        "MAN-P006-3",
+        "TRB-P006-2",
+        "TRB-P006-1",
+        "TRB-P004-2",
+        "MAN-P003-2"
+      ]
+    },
+    {
+      "id": "H-227",
+      "intent_group": "multi_evidence-020",
+      "query": "P007 为什么算私人定制，下单前需核对哪些文字信息？",
+      "expected": [
+        [
+          "MAN-P007-1",
+          "MAN-P007-2"
+        ]
+      ],
+      "got": [
+        "SOP-04-1",
+        "MAN-P007-2",
+        "TRB-P007-2",
+        "SOP-04-2",
+        "TRB-P007-1",
+        "SOP-04-3"
+      ]
+    },
+    {
+      "id": "H-231",
+      "intent_group": "multi_evidence-022",
+      "query": "定制壳标称质保多久，开裂申请时准备哪些证据？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "TRB-P007-1",
+        "MAN-P007-1",
+        "SOP-04-2",
+        "SOP-07-1",
+        "SOP-10-2",
+        "SOP-04-1"
+      ]
+    },
+    {
+      "id": "H-232",
+      "intent_group": "multi_evidence-022",
+      "query": "P007 是否还在保怎样算，壳体裂纹需要哪些订单资料？",
+      "expected": [
+        [
+          "MAN-P007-3",
+          "TRB-P007-2"
+        ]
+      ],
+      "got": [
+        "MAN-P007-2",
+        "TRB-P007-1",
+        "MAN-P007-3",
+        "MAN-P002-3",
+        "MAN-P007-1",
+        "SOP-01-2"
+      ]
+    },
+    {
+      "id": "H-241",
+      "intent_group": "multi_evidence-027",
+      "query": "无理由资格要核哪些事实，符合资格是否等于已经退款？",
+      "expected": [
+        [
+          "SOP-02-1",
+          "SOP-02-3"
+        ]
+      ],
+      "got": [
+        "SOP-02-3",
+        "MAN-P004-3",
+        "MAN-P008-3",
+        "SOP-05-2",
+        "SOP-10-1",
+        "SOP-02-2"
+      ]
+    },
+    {
+      "id": "H-242",
+      "intent_group": "multi_evidence-027",
+      "query": "买家申请七天退货，审核步骤和资金执行状态应怎样区分？",
+      "expected": [
+        [
+          "SOP-02-1",
+          "SOP-02-3"
+        ]
+      ],
+      "got": [
+        "SOP-02-3",
+        "SOP-09-2",
+        "SOP-09-3",
+        "SOP-02-2",
+        "SOP-05-3",
+        "PRM-04-2"
+      ]
+    }
+  ],
+  "scope": "retrieval only; labels unreviewed; final answers, abstention, live tool safety and live API latency unscored"
+}

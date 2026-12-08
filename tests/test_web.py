@@ -18,6 +18,7 @@ from unittest.mock import patch
 from agent import approval, memory
 from backend import actions, db
 from web.server import ChatService, create_server
+from auth_helpers import make_auth_service, login_browser
 
 
 class MockCompletions:
@@ -46,23 +47,27 @@ class TestWebChat(unittest.TestCase):
         self.completions = MockCompletions([])
         client = SimpleNamespace(chat=SimpleNamespace(completions=self.completions))
         self.service = ChatService(client, "mock-model", db_path=self.db_path)
-        self.server = create_server(self.service, port=0)
+        self.auth = make_auth_service(self.db_path)
+        self.server = create_server(self.service, port=0, auth_service=self.auth)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_port}"
-        self.browser = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.browser = login_browser(self.base_url)
+        self.merchant_browser = login_browser(self.base_url, "merchant")
 
     def tearDown(self) -> None:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2)
+        self.service.close()
         self.tempdir.cleanup()
 
     def api(self, path: str, body: dict[str, Any] | None = None, browser: Any = None) -> tuple[int, dict[str, Any]]:
+        browser = browser or (self.merchant_browser if path.startswith('/api/merchant/') else self.browser)
         request = Request(
             self.base_url + path,
             data=json.dumps(body).encode("utf-8") if body is not None else None,
-            headers={"Content-Type": "application/json"} if body is not None else {},
+            headers={"Content-Type": "application/json", "X-CSRF-Token": browser.csrf_token} if body is not None else {},
         )
         try:
             response = (browser or self.browser).open(request)
@@ -70,6 +75,10 @@ class TestWebChat(unittest.TestCase):
             response = exc
         with response:
             return response.status, json.load(response)
+
+    def login(self, username, browser=None):
+        browser = login_browser(self.base_url, username, browser or self.browser)
+        return self.api('/api/session', browser=browser)
 
     def test_page_and_chat_call_agent_with_multiturn_context(self) -> None:
         with self.browser.open(self.base_url + "/") as response:
@@ -89,9 +98,21 @@ class TestWebChat(unittest.TestCase):
         self.assertEqual(second_request["messages"][-1]["content"], "第二条消息")
         self.assertEqual(len(self.api("/api/session")[1]["messages"]), 4)
 
-    def test_switch_resets_context_and_tool_uses_server_identity(self) -> None:
+    def test_request_id_replays_and_rejects_changed_payload(self) -> None:
+        self.completions.responses.append(answer("已收到"))
+        body = {"message": "测试同一次提交", "request_id": "http-request-1"}
+        self.assertEqual(self.api("/api/chat", body)[0], 200)
+        self.assertEqual(self.api("/api/chat", body)[0], 200)
+        self.assertEqual(len(self.completions.requests), 1)
+        self.assertEqual(len(self.api("/api/session")[1]["messages"]), 2)
+        self.assertEqual(self.api("/api/chat", {**body, "message": "不同消息"})[0], 409)
+        status, result = self.api("/api/runs/status?request_id=http-request-1")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["stage"], "COMPLETED")
+
+    def test_relogin_isolates_context_and_tool_uses_server_identity(self) -> None:
         self.api("/api/session")
-        status, state = self.api("/api/session", {"user_id": "U002"})
+        status, state = self.login("U002")
         self.assertEqual(status, 200)
         self.assertEqual(state["messages"], [])
         tool_call = SimpleNamespace(id="call_1", function=SimpleNamespace(name="get_order_detail", arguments='{"order_id":"ORD-1002"}'))
@@ -104,7 +125,7 @@ class TestWebChat(unittest.TestCase):
     def test_rejects_invalid_input_and_keeps_history_on_model_error(self) -> None:
         self.api("/api/session")
         self.assertEqual(self.api("/api/chat", {"message": "   "})[0], 400)
-        self.assertEqual(self.api("/api/session", {"user_id": "U999"})[0], 400)
+        self.assertEqual(self.api("/api/session", {"user_id": "U999"})[0], 404)
         self.completions.responses.extend([RuntimeError("mock outage"), answer("恢复正常")])
         with patch("web.server.logging.exception"):
             self.assertEqual(self.api("/api/chat", {"message": "测试失败"})[0], 502)
@@ -113,13 +134,13 @@ class TestWebChat(unittest.TestCase):
         self.assertEqual(self.completions.requests[1]["messages"][-1]["content"], "测试重试")
 
     def test_browser_sessions_are_isolated(self) -> None:
-        other = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        self.api("/api/session", {"user_id": "U002"})
+        other = login_browser(self.base_url)
+        self.login("U002")
         self.assertEqual(self.api("/api/session", browser=other)[1]["user"]["id"], "U001")
 
     def test_proactive_approval_notification_without_buyer_speaking(self) -> None:
         """端到端验证：买家提交审批后一句话不说，商家批准后前端轮询 /api/events 立刻收到气泡，且上下文同步。"""
-        other = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        other = login_browser(self.base_url)
         self.api("/api/session")
         self.api("/api/session", browser=other)
 
@@ -190,7 +211,7 @@ class TestWebChat(unittest.TestCase):
 
         # 3. 切换为高风险账号 U003 并申请 ¥89 小额退货 -> 虽在 ¥100 内但仍被高风险规则拦进审批队列
         self.api("/api/session")
-        self.api("/api/session", {"user_id": "U003"})
+        self.login("U003")
         tc = SimpleNamespace(
             id="call_u003_ref",
             function=SimpleNamespace(
@@ -241,7 +262,7 @@ class TestWebChat(unittest.TestCase):
             memory.append_chat_message("U001", role, f"历史消息-{i}", db_path=self.db_path)
 
         # 全新浏览器（无任何 Cookie）首次打开 /api/session -> 自动加载最新 15 条 + has_more=True
-        fresh_browser = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        fresh_browser = login_browser(self.base_url)
         status, state = self.api("/api/session", browser=fresh_browser)
         self.assertEqual(status, 200)
         self.assertEqual(len(state["messages"]), 15)
@@ -262,8 +283,8 @@ class TestWebChat(unittest.TestCase):
         self.assertFalse(page2["has_more"])
 
         # 切换到 U002（无历史）再切回 U001 -> U001 历史完整保留不被清空！
-        self.assertEqual(self.api("/api/session", {"user_id": "U002"}, browser=fresh_browser)[1]["messages"], [])
-        back = self.api("/api/session", {"user_id": "U001"}, browser=fresh_browser)[1]
+        self.assertEqual(self.login("U002", fresh_browser)[1]["messages"], [])
+        back = self.login("U001", fresh_browser)[1]
         self.assertEqual(len(back["messages"]), 15)
         self.assertEqual(back["messages"][-1]["content"], "历史消息-20")
 
@@ -328,7 +349,7 @@ class TestWebChat(unittest.TestCase):
         req = Request(
             self.base_url + "/api/chat/stream",
             data=json.dumps({"message": "帮我买 1 个 MagSlim 移动电源"}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "X-CSRF-Token": self.browser.csrf_token},
         )
         with self.browser.open(req) as resp:
             self.assertEqual(resp.status, 200)

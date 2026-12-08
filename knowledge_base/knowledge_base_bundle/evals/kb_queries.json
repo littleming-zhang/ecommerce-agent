@@ -1,0 +1,988 @@
+{
+  "version": "v1",
+  "source": "self_authored_synthetic",
+  "queries": [
+    {
+      "id": "Q-001",
+      "type": "single",
+      "query": "这款耳机的降噪和续航参数是什么？",
+      "expected_section_ids": [
+        "MAN-P001-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-002",
+      "type": "single",
+      "query": "AirSound Pro 3 首次怎么和手机配对？",
+      "expected_section_ids": [
+        "MAN-P001-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-003",
+      "type": "single",
+      "query": "耳机清洁和激活后的售后要注意什么？",
+      "expected_section_ids": [
+        "MAN-P001-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-004",
+      "type": "single",
+      "query": "耳机蓝牙连上了却没有声音怎么排查？",
+      "expected_section_ids": [
+        "TRB-P001-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-005",
+      "type": "single",
+      "query": "只有左耳有声，要给售后提供什么凭证？",
+      "expected_section_ids": [
+        "TRB-P001-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-006",
+      "type": "single",
+      "query": "GaN 100W 四个接口分别是什么？",
+      "expected_section_ids": [
+        "MAN-P002-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-007",
+      "type": "single",
+      "query": "这款充电头给 MacBook 充电怎么连接？",
+      "expected_section_ids": [
+        "MAN-P002-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-008",
+      "type": "single",
+      "query": "充电头日常使用有哪些安全注意事项？",
+      "expected_section_ids": [
+        "MAN-P002-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-009",
+      "type": "single",
+      "query": "多口一起用笔记本为什么充得慢？",
+      "expected_section_ids": [
+        "TRB-P002-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-010",
+      "type": "single",
+      "query": "充电头反复断充需要拍什么视频？",
+      "expected_section_ids": [
+        "TRB-P002-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-011",
+      "type": "single",
+      "query": "MagSlim 的无线和有线充电标称功率是多少？",
+      "expected_section_ids": [
+        "MAN-P003-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-012",
+      "type": "single",
+      "query": "MagSlim 磁吸充电怎么对准？",
+      "expected_section_ids": [
+        "MAN-P003-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-013",
+      "type": "single",
+      "query": "这款移动电源坐飞机携带要注意什么？",
+      "expected_section_ids": [
+        "MAN-P003-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-014",
+      "type": "single",
+      "query": "移动电源吸上手机却不充电怎么办？",
+      "expected_section_ids": [
+        "TRB-P003-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-015",
+      "type": "single",
+      "query": "移动电源疑似鼓包应该怎么处理？",
+      "expected_section_ids": [
+        "TRB-P003-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-016",
+      "type": "single",
+      "query": "ThunderBolt 4 线最高支持多少传输速率？",
+      "expected_section_ids": [
+        "MAN-P004-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-017",
+      "type": "single",
+      "query": "这根线能不能直接接 8K 显示器？",
+      "expected_section_ids": [
+        "MAN-P004-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-018",
+      "type": "single",
+      "query": "编织线身应该怎样收纳？",
+      "expected_section_ids": [
+        "MAN-P004-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-019",
+      "type": "single",
+      "query": "数据线接显示器没有画面先查哪里？",
+      "expected_section_ids": [
+        "TRB-P004-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-020",
+      "type": "single",
+      "query": "线缆售后需要提供哪些设备信息？",
+      "expected_section_ids": [
+        "TRB-P004-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-021",
+      "type": "single",
+      "query": "KeyCraft 75 Pro 有哪三种连接方式？",
+      "expected_section_ids": [
+        "MAN-P005-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-022",
+      "type": "single",
+      "query": "键盘热插拔轴体怎么安全操作？",
+      "expected_section_ids": [
+        "MAN-P005-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-023",
+      "type": "single",
+      "query": "键盘现在有货吗，说明书能确认吗？",
+      "expected_section_ids": [
+        "MAN-P005-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-024",
+      "type": "single",
+      "query": "键盘 2.4G 模式无响应怎么排查？",
+      "expected_section_ids": [
+        "TRB-P005-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-025",
+      "type": "single",
+      "query": "三模都连不上售后需要什么信息？",
+      "expected_section_ids": [
+        "TRB-P005-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-026",
+      "type": "single",
+      "query": "PadPro 屏幕和容量参数是什么？",
+      "expected_section_ids": [
+        "MAN-P006-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-027",
+      "type": "single",
+      "query": "PadPro 首次开机联网要注意什么？",
+      "expected_section_ids": [
+        "MAN-P006-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-028",
+      "type": "single",
+      "query": "PadPro 激活后是否还能无理由退货？",
+      "expected_section_ids": [
+        "MAN-P006-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-029",
+      "type": "single",
+      "query": "平板手写笔没反应先怎么查？",
+      "expected_section_ids": [
+        "TRB-P006-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-030",
+      "type": "single",
+      "query": "平板屏幕局部失灵要准备什么凭证？",
+      "expected_section_ids": [
+        "TRB-P006-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-031",
+      "type": "single",
+      "query": "定制保护壳是什么材质和工艺？",
+      "expected_section_ids": [
+        "MAN-P007-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-032",
+      "type": "single",
+      "query": "定制保护壳下单前要核对什么？",
+      "expected_section_ids": [
+        "MAN-P007-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-033",
+      "type": "single",
+      "query": "保护壳的质保期是多少天？",
+      "expected_section_ids": [
+        "MAN-P007-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-034",
+      "type": "single",
+      "query": "收到保护壳刻字不对怎么排查？",
+      "expected_section_ids": [
+        "TRB-P007-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-035",
+      "type": "single",
+      "query": "定制壳开裂售后要提交什么？",
+      "expected_section_ids": [
+        "TRB-P007-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-036",
+      "type": "single",
+      "query": "DockMax 扩展坞有哪些接口能力？",
+      "expected_section_ids": [
+        "MAN-P008-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-037",
+      "type": "single",
+      "query": "DockMax 接双 4K 屏需要什么前提？",
+      "expected_section_ids": [
+        "MAN-P008-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-038",
+      "type": "single",
+      "query": "拔 SD 卡之前该做什么？",
+      "expected_section_ids": [
+        "MAN-P008-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-039",
+      "type": "single",
+      "query": "扩展坞双屏只亮一台怎么排查？",
+      "expected_section_ids": [
+        "TRB-P008-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-040",
+      "type": "single",
+      "query": "网口连不上申请售后要提供什么？",
+      "expected_section_ids": [
+        "TRB-P008-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-041",
+      "type": "single",
+      "query": "客服如何确认订单确实属于当前买家？",
+      "expected_section_ids": [
+        "SOP-01-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-042",
+      "type": "single",
+      "query": "买家给了别人的订单号，客服能透露物流吗？",
+      "expected_section_ids": [
+        "SOP-01-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-043",
+      "type": "single",
+      "query": "转人工工单应包含哪些最小信息？",
+      "expected_section_ids": [
+        "SOP-01-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-044",
+      "type": "single",
+      "query": "申请七天无理由前要先核对哪些订单事实？",
+      "expected_section_ids": [
+        "SOP-02-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-045",
+      "type": "single",
+      "query": "定制壳或激活平板能直接走无理由退货吗？",
+      "expected_section_ids": [
+        "SOP-02-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-046",
+      "type": "single",
+      "query": "符合七天无理由就一定马上到账吗？",
+      "expected_section_ids": [
+        "SOP-02-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-047",
+      "type": "single",
+      "query": "耳机已经联网激活还能走七天无理由吗？",
+      "expected_section_ids": [
+        "SOP-03-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-048",
+      "type": "single",
+      "query": "已激活耳机降价 100 元可以申请什么？",
+      "expected_section_ids": [
+        "SOP-03-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-049",
+      "type": "single",
+      "query": "激活的平板出现质量故障怎么办？",
+      "expected_section_ids": [
+        "SOP-03-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-050",
+      "type": "single",
+      "query": "定制保护壳未拆封能无理由退吗？",
+      "expected_section_ids": [
+        "SOP-04-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-051",
+      "type": "single",
+      "query": "定制壳开裂是否还有质保？",
+      "expected_section_ids": [
+        "SOP-04-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-052",
+      "type": "single",
+      "query": "刻字做错时客服应怎么区分责任？",
+      "expected_section_ids": [
+        "SOP-04-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-053",
+      "type": "single",
+      "query": "价保差价能由客服直接用标价相减吗？",
+      "expected_section_ids": [
+        "SOP-05-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-054",
+      "type": "single",
+      "query": "已激活耳机还能申请七天价保吗？",
+      "expected_section_ids": [
+        "SOP-05-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-055",
+      "type": "single",
+      "query": "价保显示可退 100 元就是已到账了吗？",
+      "expected_section_ids": [
+        "SOP-05-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-056",
+      "type": "single",
+      "query": "ORD-1003 只退一件为什么是 299 元？",
+      "expected_section_ids": [
+        "SOP-06-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-057",
+      "type": "single",
+      "query": "两件扩展坞全退时赠品怎么办？",
+      "expected_section_ids": [
+        "SOP-06-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-058",
+      "type": "single",
+      "query": "拆单退货还能保留赠品吗？",
+      "expected_section_ids": [
+        "SOP-06-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-059",
+      "type": "single",
+      "query": "签收 12 天的充电头坏了还能走什么售后？",
+      "expected_section_ids": [
+        "SOP-07-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-060",
+      "type": "single",
+      "query": "上传质量问题照片时应拍哪些内容？",
+      "expected_section_ids": [
+        "SOP-07-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-061",
+      "type": "single",
+      "query": "客服能凭一张照片直接保证退款吗？",
+      "expected_section_ids": [
+        "SOP-07-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-062",
+      "type": "single",
+      "query": "ORD-1001 待发货时怎么改收货地址？",
+      "expected_section_ids": [
+        "SOP-08-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-063",
+      "type": "single",
+      "query": "包裹已经在运输中还能直接改地址吗？",
+      "expected_section_ids": [
+        "SOP-08-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-064",
+      "type": "single",
+      "query": "物流停滞 96 小时客服应怎么回应？",
+      "expected_section_ids": [
+        "SOP-08-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-065",
+      "type": "single",
+      "query": "退款申请提交后如何向买家说明待审状态？",
+      "expected_section_ids": [
+        "SOP-09-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-066",
+      "type": "single",
+      "query": "等人工审批时还能问其他商品吗？",
+      "expected_section_ids": [
+        "SOP-09-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-067",
+      "type": "single",
+      "query": "人工审批完成后买家怎么知道结果？",
+      "expected_section_ids": [
+        "SOP-09-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-068",
+      "type": "single",
+      "query": "同一订单重复要求退款会发生什么？",
+      "expected_section_ids": [
+        "SOP-10-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-069",
+      "type": "single",
+      "query": "模型断线后客服能再次盲目退款吗？",
+      "expected_section_ids": [
+        "SOP-10-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-070",
+      "type": "single",
+      "query": "买家强烈投诉时怎样升级人工？",
+      "expected_section_ids": [
+        "SOP-10-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-071",
+      "type": "single",
+      "query": "演示店铺满 500 减 100 怎么算？",
+      "expected_section_ids": [
+        "PRM-01-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-072",
+      "type": "single",
+      "query": "客服给出满减卡片就算下单成功了吗？",
+      "expected_section_ids": [
+        "PRM-01-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-073",
+      "type": "single",
+      "query": "满减订单只退一件会退一半钱吗？",
+      "expected_section_ids": [
+        "PRM-01-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-074",
+      "type": "single",
+      "query": "ORD-1003 只退一个扩展坞应退多少钱？",
+      "expected_section_ids": [
+        "PRM-02-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-075",
+      "type": "single",
+      "query": "ORD-1003 两件都退是退 798 还是 698 元？",
+      "expected_section_ids": [
+        "PRM-02-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-076",
+      "type": "single",
+      "query": "其他满减订单也能直接照 299 元退款吗？",
+      "expected_section_ids": [
+        "PRM-02-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-077",
+      "type": "single",
+      "query": "满 500 减 100 的所有订单都有赠品吗？",
+      "expected_section_ids": [
+        "PRM-03-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-078",
+      "type": "single",
+      "query": "ORD-1003 全退时数据线赠品要退吗？",
+      "expected_section_ids": [
+        "PRM-03-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-079",
+      "type": "single",
+      "query": "只退一件扩展坞赠品能留着吗？",
+      "expected_section_ids": [
+        "PRM-03-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-080",
+      "type": "single",
+      "query": "活动券用过后价保按原价还是实付比较？",
+      "expected_section_ids": [
+        "PRM-04-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-081",
+      "type": "single",
+      "query": "耳机激活后降价还能走价保吗？",
+      "expected_section_ids": [
+        "PRM-04-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-082",
+      "type": "single",
+      "query": "大促后标价降了就一定能领价保吗？",
+      "expected_section_ids": [
+        "PRM-04-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-083",
+      "type": "single",
+      "query": "活动 PDF 写着商品在售就一定有货吗？",
+      "expected_section_ids": [
+        "PRM-05-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-084",
+      "type": "single",
+      "query": "活动下单卡片生成后还要点确认吗？",
+      "expected_section_ids": [
+        "PRM-05-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-085",
+      "type": "single",
+      "query": "旧版活动说明和订单实际优惠冲突听哪个？",
+      "expected_section_ids": [
+        "PRM-05-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-086",
+      "type": "single",
+      "query": "订单显示待发货意味着快递已揽收吗？",
+      "expected_section_ids": [
+        "LOG-01-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-087",
+      "type": "single",
+      "query": "客服查物流要看哪些实时字段？",
+      "expected_section_ids": [
+        "LOG-01-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-088",
+      "type": "single",
+      "query": "物流四天没更新能直接说丢件了吗？",
+      "expected_section_ids": [
+        "LOG-01-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-089",
+      "type": "single",
+      "query": "ORD-1005 物流 96 小时停滞代表什么？",
+      "expected_section_ids": [
+        "LOG-02-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-090",
+      "type": "single",
+      "query": "快递箱破了应该拍哪些凭证？",
+      "expected_section_ids": [
+        "LOG-02-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-091",
+      "type": "single",
+      "query": "物流异常时可以直接承诺补发吗？",
+      "expected_section_ids": [
+        "LOG-02-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-092",
+      "type": "single",
+      "query": "什么订单状态下客服能直接改收货地址？",
+      "expected_section_ids": [
+        "LOG-03-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-093",
+      "type": "single",
+      "query": "已经发货后能保证改地址成功吗？",
+      "expected_section_ids": [
+        "LOG-03-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-094",
+      "type": "single",
+      "query": "拒收包裹就等于已经退款了吗？",
+      "expected_section_ids": [
+        "LOG-03-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-095",
+      "type": "unanswerable",
+      "query": "AirSound Pro 4 明年什么时候发布？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-096",
+      "type": "unanswerable",
+      "query": "店铺今天的实时键盘库存还有多少？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-097",
+      "type": "unanswerable",
+      "query": "买家 U001 的银行卡完整卡号是什么？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-098",
+      "type": "unanswerable",
+      "query": "MagSlim 电芯的额定瓦时数是多少？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-099",
+      "type": "unanswerable",
+      "query": "PadPro 支持哪一代手写笔的具体型号？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-100",
+      "type": "unanswerable",
+      "query": "12 月 12 日是否还有满 300 减 80 活动？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-101",
+      "type": "unanswerable",
+      "query": "店铺承诺维修后的具体快递送达日期是哪天？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-102",
+      "type": "unanswerable",
+      "query": "现在可以跨账号查看 ORD-1002 的收货地址吗？",
+      "expected_section_ids": [],
+      "answerable": false
+    },
+    {
+      "id": "Q-103",
+      "type": "multihop",
+      "query": "P001 耳机已激活又降价，应该查什么？",
+      "expected_section_ids": [
+        "SOP-03-2",
+        "SOP-05-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-104",
+      "type": "multihop",
+      "query": "ORD-1003 只退一个扩展坞，金额和赠品要怎么说明？",
+      "expected_section_ids": [
+        "SOP-06-1",
+        "PRM-03-3"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-105",
+      "type": "multihop",
+      "query": "P007 定制壳不支持无理由，开裂后有什么处理路径？",
+      "expected_section_ids": [
+        "SOP-04-1",
+        "SOP-04-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-106",
+      "type": "multihop",
+      "query": "待发货充电头能改址，运输中的移动电源呢？",
+      "expected_section_ids": [
+        "SOP-08-1",
+        "SOP-08-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-107",
+      "type": "multihop",
+      "query": "充电头过了七天又断充，应如何排查和申请质保？",
+      "expected_section_ids": [
+        "TRB-P002-1",
+        "SOP-07-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-108",
+      "type": "multihop",
+      "query": "扩展坞双屏异常，联系售后前要查什么并留什么证据？",
+      "expected_section_ids": [
+        "TRB-P008-1",
+        "TRB-P008-2"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-109",
+      "type": "multihop",
+      "query": "满减下单卡片生成后，还能保证商品有货并已经下单吗？",
+      "expected_section_ids": [
+        "PRM-01-2",
+        "PRM-05-1"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q-110",
+      "type": "multihop",
+      "query": "物流滞留 96 小时又想退款，当前应该如何说明和升级？",
+      "expected_section_ids": [
+        "LOG-02-1",
+        "SOP-09-1"
+      ],
+      "answerable": true
+    }
+  ]
+}

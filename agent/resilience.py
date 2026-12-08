@@ -174,6 +174,100 @@ class _ResilientChat:
         self.completions = _ResilientCompletions(parent)
 
 
+class _TrackedStream:
+    """流式响应代理：只有读出首个有效 chunk 才计入熔断恢复；首字前断流自动重试/切热备，半路断流正确计入熔断失败。"""
+
+    def __init__(
+        self,
+        parent: "ResilientLLMClient",
+        kwargs: dict[str, Any],
+        initial_stream: Any,
+        from_fallback: bool,
+        remaining_primary_retries: int,
+    ) -> None:
+        self._parent = parent
+        self._kwargs = dict(kwargs)
+        self._stream = initial_stream
+        self._from_fallback = from_fallback
+        self._remaining_retries = max(0, int(remaining_primary_retries))
+        self._yielded_any = False
+        self._success_recorded = False
+
+    def __iter__(self) -> "_TrackedStream":
+        return self
+
+    def close(self) -> None:
+        close_fn = getattr(self._stream, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def __next__(self) -> Any:
+        while True:
+            try:
+                chunk = next(self._stream)
+                if not self._yielded_any:
+                    self._yielded_any = True
+                return chunk
+            except StopIteration:
+                # 只有整条流完整无错结束才记主线路健康恢复，防止“吐1字就断流”永远重置失败计数导致熔断失效
+                if not self._from_fallback and not self._success_recorded:
+                    self._parent.circuit_breaker.record_success()
+                    self._success_recorded = True
+                raise
+            except Exception as exc:
+                if is_context_length_error(exc):
+                    raise
+
+                retryable = is_retryable_error(exc)
+                if self._from_fallback:
+                    raise
+
+                # 半路已吐字后断流：不能盲目重放，但必须记入熔断器失败以保护后续请求
+                if self._yielded_any:
+                    if retryable:
+                        self._parent._record_primary_failure(exc)
+                    raise
+
+                # 尚未吐出任何 chunk（0 chunk 首字前断流）：可无感重试主线路或直接切热备！
+                if retryable and self._remaining_retries > 0:
+                    attempt_idx = self._parent.max_retries - self._remaining_retries
+                    self._remaining_retries -= 1
+                    delay = self._parent._backoff(attempt_idx)
+                    with self._parent._stats_lock:
+                        self._parent.total_retries += 1
+                    self._parent._emit(
+                        "llm.retry",
+                        {
+                            "attempt": attempt_idx + 1,
+                            "max_retries": self._parent.max_retries,
+                            "delay_seconds": delay,
+                            "error": f"stream_init_failed: {exc}",
+                        },
+                    )
+                    if delay > 0:
+                        self._parent._sleep(delay)
+                    try:
+                        self._stream = iter(self._parent.primary_client.chat.completions.create(**self._kwargs))
+                        continue
+                    except Exception as reopen_exc:
+                        exc = reopen_exc
+                        retryable = is_retryable_error(exc)
+
+                if retryable or getattr(exc, "status_code", None) in (401, 403):
+                    self._parent._record_primary_failure(exc)
+
+                status = getattr(exc, "status_code", None)
+                if self._parent.fallback_client is not None and status not in (400, 422):
+                    fb_stream = self._parent._call_fallback(
+                        self._kwargs, reason=f"stream_primary_failed:{type(exc).__name__}"
+                    )
+                    self._stream = iter(fb_stream)
+                    self._from_fallback = True
+                    continue
+
+                raise
+
+
 class ResilientLLMClient:
     """OpenAI 兼容协议容灾客户端：L1 指数退避重试 + L2 主备模型自动热切与熔断。"""
 
@@ -210,6 +304,12 @@ class ResilientLLMClient:
     def attach_hooks(self, hooks: HookManager | None) -> "ResilientLLMClient":
         self._hooks = hooks
         return self
+
+    def close(self) -> None:
+        """独立 Worker 每个任务结束后释放主备 HTTP 客户端。"""
+        for client in (self.primary_client, self.fallback_client):
+            if client is not None and hasattr(client, 'close'):
+                client.close()
 
     def _emit(self, name: str, payload: dict[str, Any]) -> None:
         if self._hooks is not None:
@@ -259,16 +359,42 @@ class ResilientLLMClient:
                 return self.fallback_client.chat.completions.create(**fb_kwargs)
             raise
 
+    def _record_primary_failure(self, exc: Exception) -> None:
+        just_opened = self.circuit_breaker.record_failure()
+        if just_opened:
+            self._emit(
+                "llm.circuit_open",
+                {
+                    "model": self.primary_model,
+                    "error": str(exc),
+                    "recovery_timeout_seconds": self.circuit_breaker.recovery_timeout_seconds,
+                },
+            )
+
     def _create_completion(self, **kwargs: Any) -> Any:
+        is_stream = bool(kwargs.get("stream"))
         # 1. 若主线路处于熔断开启态且配有热备模型，直接切备路（零等待超时！）
         if not self.circuit_breaker.allow_primary():
             if self.fallback_client is not None:
-                return self._call_fallback(kwargs, reason="circuit_open")
+                fb_resp = self._call_fallback(kwargs, reason="circuit_open")
+                if is_stream:
+                    return _TrackedStream(
+                        self, kwargs, iter(fb_resp), from_fallback=True, remaining_primary_retries=0
+                    )
+                return fb_resp
 
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
             try:
                 resp = self.primary_client.chat.completions.create(**kwargs)
+                if is_stream:
+                    return _TrackedStream(
+                        self,
+                        kwargs,
+                        iter(resp),
+                        from_fallback=False,
+                        remaining_primary_retries=self.max_retries - attempt,
+                    )
                 self.circuit_breaker.record_success()
                 return resp
             except Exception as exc:
@@ -297,23 +423,19 @@ class ResilientLLMClient:
 
                 # 瞬时错误耗尽重试或遇到鉴权/服务端故障 -> 记入熔断
                 if retryable or getattr(exc, "status_code", None) in (401, 403):
-                    just_opened = self.circuit_breaker.record_failure()
-                    if just_opened:
-                        self._emit(
-                            "llm.circuit_open",
-                            {
-                                "model": self.primary_model,
-                                "error": str(exc),
-                                "recovery_timeout_seconds": self.circuit_breaker.recovery_timeout_seconds,
-                            },
-                        )
+                    self._record_primary_failure(exc)
                 break
 
         # 2. 主线路失败后，如有热备模型则无缝切换（非 400 参数错误时）
         assert last_exc is not None
         status = getattr(last_exc, "status_code", None)
         if self.fallback_client is not None and status not in (400, 422):
-            return self._call_fallback(kwargs, reason=f"primary_failed:{type(last_exc).__name__}")
+            fb_resp = self._call_fallback(kwargs, reason=f"primary_failed:{type(last_exc).__name__}")
+            if is_stream:
+                return _TrackedStream(
+                    self, kwargs, iter(fb_resp), from_fallback=True, remaining_primary_retries=0
+                )
+            return fb_resp
 
         raise last_exc
 

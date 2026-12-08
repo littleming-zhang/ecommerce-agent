@@ -34,15 +34,20 @@ DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "ecommerce.db"
 
 
 @contextmanager
-def get_connection(db_path: Path = DEFAULT_DB_PATH) -> Iterator[sqlite3.Connection]:
+def get_connection(db_path: Path = DEFAULT_DB_PATH,
+                   connection: sqlite3.Connection | None = None) -> Iterator[sqlite3.Connection]:
     """显式关闭 SQLite 连接，开启 WAL 抗并发/抗断电并设置 busy_timeout，避免 Windows 文件锁。"""
+    if connection is not None:
+        # 借用后端调用方的事务；提交、回滚与关闭均由最外层管理。
+        yield connection
+        return
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA synchronous=FULL")
         yield conn
         conn.commit()
     except Exception:
@@ -55,6 +60,31 @@ def get_connection(db_path: Path = DEFAULT_DB_PATH) -> Iterator[sqlite3.Connecti
 def _iso_days_ago(days: int, hours: int = 0) -> str:
     dt = datetime.now() - timedelta(days=days, hours=hours)
     return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row['name'] for row in conn.execute(f'PRAGMA table_info({table})')}
+
+
+def ensure_columns(conn: sqlite3.Connection, table: str, definitions: dict[str, str]) -> None:
+    """内部固定表名的增量迁移。缺字段时取得写锁，并在事务内再次检查。"""
+    if set(definitions) <= _table_columns(conn, table):
+        return
+    if not conn.in_transaction:
+        conn.execute('BEGIN IMMEDIATE')
+    existing = _table_columns(conn, table)
+    for name, definition in definitions.items():
+        if name not in existing:
+            conn.execute(f'ALTER TABLE {table} ADD COLUMN {name} {definition}')
+
+
+def ensure_note_columns(conn: sqlite3.Connection) -> None:
+    """增量迁移公开说明与内部备注，不删除旧审计内容。"""
+    for table in ("approvals", "tickets"):
+        columns = _table_columns(conn, table)
+        if not columns:
+            continue
+        ensure_columns(conn, table, {'public_note': "TEXT NOT NULL DEFAULT ''", 'internal_note': "TEXT NOT NULL DEFAULT ''"})
 
 
 def init_db(db_path: Path = DEFAULT_DB_PATH, reset: bool = False) -> Path:
@@ -300,33 +330,17 @@ def init_db(db_path: Path = DEFAULT_DB_PATH, reset: bool = False) -> Path:
         )
 
         # 幂等迁移已有老数据库中的 sessions 新增压缩字段
-        session_cols = {
-            row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
-        }
-        if "summary" not in session_cols:
-            conn.execute("ALTER TABLE sessions ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
-        if "compacted_before_idx" not in session_cols:
-            conn.execute(
-                "ALTER TABLE sessions ADD COLUMN compacted_before_idx INTEGER NOT NULL DEFAULT 0"
-            )
-        if "compaction_count" not in session_cols:
-            conn.execute(
-                "ALTER TABLE sessions ADD COLUMN compaction_count INTEGER NOT NULL DEFAULT 0"
-            )
+        ensure_columns(conn, 'sessions', {
+            'summary': "TEXT NOT NULL DEFAULT ''",
+            'compacted_before_idx': 'INTEGER NOT NULL DEFAULT 0',
+            'compaction_count': 'INTEGER NOT NULL DEFAULT 0',
+        })
+        ensure_columns(conn, 'user_profiles', {
+            'last_profiled_msg_id': 'INTEGER NOT NULL DEFAULT 0',
+            'last_profiled_session_idx': 'INTEGER NOT NULL DEFAULT 0',
+        })
 
-        profile_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(user_profiles)").fetchall()
-        }
-        if "last_profiled_msg_id" not in profile_cols:
-            conn.execute(
-                "ALTER TABLE user_profiles ADD COLUMN last_profiled_msg_id INTEGER NOT NULL DEFAULT 0"
-            )
-        if "last_profiled_session_idx" not in profile_cols:
-            conn.execute(
-                "ALTER TABLE user_profiles ADD COLUMN last_profiled_session_idx INTEGER NOT NULL DEFAULT 0"
-            )
-
+        ensure_note_columns(conn)
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0:
             return db_path
 
@@ -472,8 +486,9 @@ def init_db(db_path: Path = DEFAULT_DB_PATH, reset: bool = False) -> Path:
 # ---------- 只读查询接口（数据访问层） ----------
 
 
-def get_user(user_id: str, db_path: Path = DEFAULT_DB_PATH) -> dict[str, Any] | None:
-    with get_connection(db_path) as conn:
+def get_user(user_id: str, db_path: Path = DEFAULT_DB_PATH,
+             connection: sqlite3.Connection | None = None) -> dict[str, Any] | None:
+    with get_connection(db_path, connection) as conn:
         row = conn.execute(
             "SELECT * FROM users WHERE user_id = ?", (user_id,)
         ).fetchone()
@@ -481,10 +496,10 @@ def get_user(user_id: str, db_path: Path = DEFAULT_DB_PATH) -> dict[str, Any] | 
 
 
 def get_user_risk_profile(
-    user_id: str, db_path: Path = DEFAULT_DB_PATH
+    user_id: str, db_path: Path = DEFAULT_DB_PATH, connection: sqlite3.Connection | None = None
 ) -> dict[str, Any]:
     """仅限后端风控/写操作守卫内部调用，严禁直接返回给 LLM。"""
-    user = get_user(user_id, db_path=db_path)
+    user = get_user(user_id, db_path=db_path, connection=connection)
     if not user:
         return {"exists": False, "is_high_risk": True, "return_rate": 1.0}
     return {
@@ -561,13 +576,14 @@ def get_order_detail(
     order_id: str,
     user_id: str,
     db_path: Path = DEFAULT_DB_PATH,
+    connection: sqlite3.Connection | None = None,
 ) -> dict[str, Any] | None:
     """强制按 (order_id, user_id) 联合查询，在 SQL 层直接阻断跨用户越权（IDOR）。
 
     注意：故意不向普通查单结果暴露 users.is_high_risk / return_rate，
     避免大模型在回复买家时不小心说漏嘴内部风控标签！内部风控字段由后续规则/风控层单独读取。
     """
-    with get_connection(db_path) as conn:
+    with get_connection(db_path, connection) as conn:
         row = conn.execute(
             """
             SELECT

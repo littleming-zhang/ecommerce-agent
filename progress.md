@@ -4,6 +4,147 @@
 
 ---
 
+## Session 038 | 2026-12-08
+- **目标**：整理当前项目改动并创建本地 Git 提交。
+- **提交范围**：检查点恢复、资金原子性与幂等、主循环职责拆分、商家隐私投影、知识库检索与评测、登录权限隔离、Redis/RQ 多用户任务执行，以及相应测试和文档。
+- **验证结果**：全量单元测试 **190/190**（125.906s）通过，包含真实 Redis/独立 Worker 集成测试；Eval dry-run **28/28** 通过。提交候选文件及知识库压缩包未检出本地凭据或密钥；`.env`、运行数据库、上传文件和初始账号密码继续由 Git 忽略。
+
+---
+
+## Session 037 | 2026-12-07
+- **目标**：F-019 直接接入 Redis + RQ，保留 Agent 检查点、资金幂等和用户身份边界。
+- **完成内容**：新增 execution 包的持久接收/容量/队首投递/恢复核验、JSON RQ 任务、用户可重入租约、取消信号和 Streams；原客服服务抽取到 application/chat.py 供网关与 Worker 复用，loop 不依赖 RQ。文字聊天按用户串行、不同买家多进程并行，Worker 每次加载持久上下文；最终公开回执保存 SQLite，流丢失仍可回放。默认接入容量 32、每用户 2 条、排队 60 秒，启动示例 4 Worker；3 次自动执行预算，已完成结果补发不再调模型或依赖模型凭据。增加 HTTP 在途请求上限，未完成任务时禁止重置演示业务。
+- **实际问题与修复**：并发首次调用触发重复 ALTER，统一迁移为写事务内复查；CSRF/任务/工具引用碰巧包含手机号形状数字时会被文本脱敏误改，改为协议字段原值保留；Windows 在读取请求前直接拒绝连接可能触发 RST，增加至多 50ms 的有界丢弃并做 20 次重复验证。队列命名空间加入任务标识，隔离测试和正式队列的相同请求编号。
+- **验证结果**：基线 **168/168**（69.786s）；新增 22 项测试，最终全量 **190/190**（100.522s）通过，其中真实 Redis + 独立 Worker 集成 **11 项**，覆盖并发、用户顺序、持久接收补投、命名空间隔离、有限延迟重试、SSE/身份、资金成功但工具后检查点缺失、完成结果补发、租约丢失与重置保护。HTTP 过载路径额外 **20/20** 重复通过；Eval dry-run **28/28**。Windows CLI 双 Worker burst/scheduler、Python 编译、前端 JS 语法和 Compose 配置检查通过。
+- **环境**：Docker Redis 7.4.12（AOF everysec，noeviction，127.0.0.1:6379，独立命名卷），Python rq 2.12.0 / redis-py 7.4.1。真实队列测试使用独立命名空间和临时 SQLite、离线模型；生产队列未提交真实咨询或资金请求。Redis 已运行，交互使用需另启 Worker 并重启 Web。
+- **边界**：当前为单机多进程共享本地 SQLite，Windows SimpleWorker 使用计时器和心跳，不等同 Linux 子进程硬隔离；多机部署、模型 RPM/TPM 配额和真实流量容量未验证。图片凭证、画像批处理和商家轻量操作保留现有入口；故障测试推进租约过期后重投，未宣称外部支付恰好一次。CLI/Eval 及未显式注入队列的离线服务测试保留同步调用。
+
+---
+
+## Session 036 | 2026-12-04
+- **目标**：F-018 现有账号登录、退出和买家/商家权限隔离，保持认证模块与 Agent 解耦。
+- **完成内容**：新增 backend/auth.py（身份与认证流程）、backend/auth_store.py（独立账号/会话仓储）、web/auth.py（Cookie/角色/来源/CSRF）。账号关联原 U001–U004，另设 merchant；独立 data/ecommerce.auth.db 保留密码与登录态，初始随机密码仅存 Git 忽略的本地文件。移除匿名默认 U001 和 POST /api/session 切换身份；服务方法直接接收可信 user_id，Agent 与工具不接触密码或凭证。匿名/SSE 统一 401，角色不匹配 403，写请求统一校验 CSRF，反馈与图片下载补齐买家所有权。前端拆为 /login、/chat、/merchant 与对应脚本，共享 api.js 的登录生命周期和跨标签页通知。
+- **验证结果**：基线 **157/157**（61.378s）；新增认证单测与真实 HTTP 安全回归 **11 项**，最终全量 **168/168**（86.477s）通过；Eval dry-run **28/28**，4 份 JS 语法检查通过。浏览器使用独立临时业务库与离线模型验证 U001 登录/发送/退出、密码错误提示、merchant 登录/选择目标买家、U002 独立空历史，商家脚本无 console error；登录页截图检查通过。默认账号初始化命令验证成功，凭据文件与认证库已确认被 Git 忽略。
+- **实现细节**：Windows 上提前拒绝未读 POST 请求可能触发连接 RST，HTTP 层对拒绝请求执行有上限的请求体丢弃。旧网页/人工/凭证/自进化/停机测试改为真实登录获取 Cookie 与 CSRF，无认证绕过开关。原业务/恢复断言保留。
+- **范围/限制**：本期没有注册、密码找回或第三方登录；仍是单店铺、单进程客服。登录限速及用户锁尚未跨实例共享，未宣称高并发容量。浏览器测试辅助服务使用工具跟踪的前台进程，已结束；已有旧版 Web 进程需重启后才使用本次代码。
+
+---
+
+## Session 035 | 2026-12-04
+- **目标**：专项加固 Agent 层 6 项真实兜底缺口与控制面细节（Guardrail 脏参/异常 Fail-Closed、流式熔断与首字前重试、空回复自愈、单轮总耗时预算收敛、情绪误报排除与自然降温、流式滑动窗口脱敏组件）
+- **完成内容**：
+  - `agent/guardrail.py` & `agent/tools.py`：`FinancialEligibilityAndAmountRule` 对 `return_quantity` 增加严格正整数校验（拦截字符串/小数/布尔值/0，返回 `INVALID_RETURN_QUANTITY` 而非抛 `ValueError`）；`execute_tool` 将 `chain.evaluate()` 纳入 Fail-Closed 异常保护边界，规则链意外崩溃时记入私有日志并返回 `GUARDRAIL_EVALUATION_ERROR`（绝不外泄原始异常栈，绝不降级放行）。
+  - `agent/resilience.py`：新增 `_TrackedStream` 流式代理并支持 `close()`；仅当整条流完整无错结束（`StopIteration`）才调用 `circuit_breaker.record_success()`（修复“吐 1 字即断流”反复重置失败计数导致熔断器永不打开的真实缺陷）；0 chunk 首字前断流支持自动 L1 重试或透明热切备选模型，半路断流正确计入熔断失败。
+  - `agent/loop.py`：
+    - 补齐 LLM 空回复兜底（`not msg.tool_calls` 且 `not reply.strip()`）：若已有真实执行事实则直接确定性汇总；否则撤回空消息自动重试 1 次；仍为空则返回温和兜底话术，绝不落盘空白气泡；
+    - 新增 `turn_timeout_seconds`（默认 `45.0s`）单轮总耗时预算保护：步前超时自动切换 `tool_choice="none"` 强制收敛（发出 `loop.deadline_convergence`），工具批内超时短接剩余工具；
+    - `on_status` 移至 `loop_guard.before_call` 放行后触发，避免 0ms 截停的重复/震荡调用误闪加载提示；放开 `if highlights:` 抢救条件，保底已执行业务事实不丢失（同时完整保留 F-017 的 `CheckedTextStream` 整轮校验与完成先落盘契约）。
+  - `agent/handoff.py` & `agent/output_guard.py`：情绪识别排除“行不行/可不行/不行吗”等中性疑问误报，并加入平和消息自然降温衰减机制；`output_guard.py` 在保留 `CheckedTextStream` 基础上新增 `SlidingWindowOutputGuard` 供低延迟流式脱敏场景复用。
+  - `tests/test_resilience.py` & `tests/test_handoff_output_guard.py`：新增 6 项离线单测全覆盖上述修复点。
+- **验证结果**：`py_compile` 0 错；`evals.run_eval --dry-run` **28/28** 通过；`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **157/157 tests PASSED (65.122s)**。
+
+---
+
+## Session 034 | 2026-12-03
+- **目标**：F-017，实现用户确认的三层商家隐私保护：统一公开策略、公开/内部内容分存、模型与消息出口检查。
+- **完成内容**：
+  - 新增 `agent/disclosure.py`，集中定义商品/订单/资金结果/卡片字段白名单及文本补充规则。商品库存转为可售状态，内部审批规则和异常不交给模型，未知工具字段不自动公开；执行和原结果重放都应用当前策略。后台原始库存、风控和资金回执不因投影修改。
+  - approvals / tickets 增量增加 public_note、internal_note；审批说明和资金结果/回执同事务。聊天 content / card_json 保存公开版本，internal_content 保留原始人工消息；旧聊天读取时过滤。商家界面增加独立内部备注输入，买家接口不返回 merchant 审计包。
+  - 知识库索引新增 audience；90 页纯公开资料与 4 页脱敏公开摘录供买家检索，4 页内部原稿单独保存。未知权限默认不公开，模型不能传内部受众；公开摘录不复用原稿向量，其他正文未变的向量保持有效。构建脚本和知识库包同步更新。
+  - 模型请求、摘要/画像/经验起草输入、历史与冻结请求均经过公开边界；sessions 和检查点记录 disclosure_version，旧摘要不再直接注入。保留原 call_id、执行参数与幂等引用，资金成功原结果可继续回放。
+  - 模型流采用整轮缓冲，检查和完成持久化后发送，工具状态即时展示。跨 chunk 敏感词/库存不会先行发送；中断或取消不发送未检查前缀；完成后发送失败不改写已提交结果。loop 保持函数调用与流程编排，不内置长规则。
+- **验证结果**：基线 **135/135 PASSED（57.532 秒）**；新增 **16** 项披露测试，最终全量 **151/151 PASSED（59.877 秒）**。包含真实本地 HTTP/SSE、风险规则隐藏但审计保留、备注分存、原始异常只在内部日志、库存不足与下单卡片、旧历史/检查点、资金回执幂等及发送失败。Eval dry-run **28/28**、Python 编译、JavaScript 语法和 git diff --check 通过。
+- **真实模型烟测**：最终用真实 `deepseek-chat` 在独立临时库回放 3 条单次提问，库存只答有货、没有确认客户风险类别、没有披露自动退款额度，新增退款 **0**。原文和限制见 `evals/reports/disclosure_smoke_20261203.json`。这是小样本烟测，未重跑全部真实多轮 Eval；涉及公开摘录的旧答案标注仍需后续业务复核。
+- **运行状态**：自动审批以 `blocked by policy` 拦截停止并重启 8001 旧服务，原进程未被停止。采用更小影响的替代方式，将新版启动于 **http://127.0.0.1:8002**，健康检查与原历史读取通过；使用原业务库，已初始化检查点及公开/内部备注字段，没有清空数据。8001 仍是旧进程，应使用 8002 验证新规则。
+- **范围限制**：模型文字当前不逐 token 展示；未新增商家端正式登录/角色鉴权，本地双视角审计面板仍保留内部资料。自由文本补充过滤不是对所有未知语义的全面保密证明，核心保护来自真实字段不进入模型、明确公开内容和受众权限。
+- **变更文件**：`feature-list.json` 的 F-017 files 列表记录代码、资料索引、测试、真实烟测报告与文档。
+
+---
+
+## Session 033 | 2026-12-03
+- **目标**：F-016，按用户要求提升主循环可读性；流转与 try/except 降级编排留在 loop，长规则通过函数调用接入。
+- **完成内容**：
+  - 从 `agent/loop.py` 提取入口隐私检查与 L1 预取到 `preflight.py`，循环防重复/连续错误/检索空转/震荡规则到 `loop_guard.py`，已执行事实提取和降级辅助到 `fallback.py`。
+  - 同步/流式响应读取与工具参数分块拼装归 `llm.request_model`；流取消检查通过回调注入，正常结束、取消和异常均关闭流。取消异常与检查函数归运行生命周期 `runtime.py`，原 `agent.loop.TurnCancelledError` 导入兼容。
+  - 输出过滤规则从人工接管模块归 `output_guard.py`；handoff 保留原函数导入别名，审批适配器直接使用新模块。工具进度文案与风险类型统一归 tools，循环守卫与降级辅助不再维护重复写工具名单。
+  - loop 保留上下文/模型/工具交替、四边界检查点、取消时机、超窗重试与异常降级分支；没有将主循环搬进另一个大对象。同步和流式公开接口、检查点状态字段保持兼容。文档补充职责表与单向依赖约束。
+- **验证结果**：基线 **129/129 PASSED（39.311 秒）**；新增模块边界、控制状态 JSON 恢复、同步协议、流式工具分块拼装、取消/错误关闭流、共享输出规则 **6/6**。最终全量 **135/135 PASSED（36.815 秒）**；Eval dry-run **28/28**、Python 编译与 git diff --check 通过。对迁出的入口、循环守卫、降级文案、输出规则及人工接管函数逐段对比，除命名/归属和共享风险元数据调用外保持原行为。
+- **范围与下一步**：本次是职责拆分，未调用真实模型 API；未新增此前讨论的库存公开投影、知识库可见性、内部/公开备注分离或流式发送前过滤。运行中的服务需要重新启动后加载新代码。
+- **变更文件**：`agent/loop.py`、`agent/preflight.py`、`agent/loop_guard.py`、`agent/fallback.py`、`agent/output_guard.py`、`agent/llm.py`、`agent/runtime.py`、`agent/tools.py`、`agent/handoff.py`、`agent/approval.py`、`tests/test_loop_modules.py`、`tests/test_agent.py`、`AGENTS.md`、`DESIGN.md`、`README.md`、`feature-list.json`、`progress.md`。
+
+---
+
+## Session 032 | 2026-12-03
+- **目标**：按用户确认的顺序完成 F-014（loop 四边界检查点）与 F-015（资金原子性、幂等及恢复）。
+- **完成内容**：
+  - 新增 `agent/checkpoint.py` 与 `agent/runtime.py`：服务端运行身份、版本与租约、上下文和 LoopGuard 快照；同步/SSE 共用循环，在模型前、每个工具前后及轮末先持久化。保存完整模型请求、多工具计划与游标，恢复不延长原步数预算；部分流式工具参数不执行，检查点故障直接暂停。
+  - Web 接入稳定 request_id、启动/周期恢复、请求状态查询与网络断开后继续保存结果；CLI 增加启动恢复与 /resume。会话出现新消息时保留新内容，旧写计划先查既有结果；旧请求回放不覆盖后续会话。
+  - 新增 `backend/finance.py`：退款、价保、发券的申请级原结果回放与业务级防重；BEGIN IMMEDIATE 同一连接核验、变更、整数分流水与结果共同提交。审批结果和回执同事务，金额变化进入重新复核，人工原始备注经出站脱敏再向买家展示。金额精算采用 Decimal，累计余额约束留在 policy。
+  - 改址、草稿、转人工也将业务变更和原结果原子提交；下单确认的草稿校验、扣库存、建单一起提交。后端保持不依赖 Agent 上下文。
+  - 最终回复、会话和聊天发布标记共同提交；事件消费与回执写入共同提交，唯一来源键防重复气泡。补充设计、README 与工程规则，功能清单按实测标记完成。
+- **验证结果**：基线 **95/95**；新增 **34** 项离线测试，最终 **129/129 PASSED（53.822 秒）**。覆盖真实子进程在事务提交前/后退出、资金已提交但工具后 checkpoint 未保存、并发退款/价保/券/审批、消息发布失败回滚、多工具游标、租约与身份、原 context 对象恢复，以及中断期间新对话保护。Eval dry-run **28/28**、JavaScript 语法、CLI 编译与 git diff --check 通过。
+- **范围与下一步**：验证针对 SQLite 模拟支付与文本 Agent Loop；未调用真实模型 API，未接入外部支付渠道。外部退款仍需渠道幂等、异步状态/回调验证与对账；图片上传/VLM 独立工作流未纳入本次运行检查点。重启本地 Web 服务后加载新实现，CLI 可用 /resume。
+- **变更文件**：`agent/checkpoint.py`、`agent/runtime.py`、`agent/loop.py`、`agent/tools.py`、`agent/memory.py`、`agent/approval.py`、`agent/guardrail.py`、`backend/finance.py`、`backend/actions.py`、`backend/db.py`、`backend/policy.py`、`backend/config.py`、`main.py`、`web/server.py`、`web/static/app.js`、`tests/test_checkpoint.py`、`tests/test_finance_recovery.py`、`tests/test_action_recovery.py`、`tests/test_web_recovery.py`、`tests/test_web.py`、`DESIGN.md`、`README.md`、`AGENTS.md`、`feature-list.json`、`progress.md`。
+
+---
+
+## Session 031 | 2026-12-03
+- **目标**：按现有 PDF BM25 + 向量 RRF 方法评测 300 条标注候选题，未过暂定检索线时持续优化，并形成可复现报告。
+- **完成内容**：新增按意图组划分的检索评测器、248 条有证据题的批量查询向量缓存与 72 条真实 DeepSeek 沙盒回放器。审计并补充有原文支持的备选证据，避免把标注不完整当成检索失败；清理 PDF 重复页眉页脚、加入轻量领域同义词扩展、纠正模型传错商品编号的 PDF 过滤。静态知识与未给单号的本人订单查询增加服务端 L1 只读预取；跨账号索取私密订单字段时由服务端按登录身份和 SQL 归属在模型前拒绝。报告保留全部局限和未达标项。
+- **改动文件**：`backend/kb_retriever.py`、`agent/loop.py`、`agent/prompts.py`、`evals/build_kb_annotation_candidates.py`、`evals/kb_candidate_eval.py`、`evals/kb_candidate_e2e.py`、`evals/kb_annotation_candidates.json`、`evals/kb_candidate_query_embeddings.json`、`evals/kb_candidate_bm25_all_final.json`、`evals/kb_candidate_hybrid_all_final.json`、`evals/reports/kb_candidate_e2e_final.json`、`evals/KB_EVAL_REPORT_2026-12-03.md`、`tests/test_agent.py`、`tests/test_knowledge_base.py`、`tests/test_kb_retrieval_comparison.py`、`feature-list.json`、`progress.md`。
+- **验证结果**：最终候选标签上 BM25→混合检索，单证据 Recall@5 **95.74%→97.87%（184/188）**，多证据完整召回@6 **86.67%→93.33%（56/60）**。真实 DeepSeek 沙盒回放 **72** 条：实时题工具路由 **22/22**、抽样知识题检索 **20/20**、有页码回复 **19/20**、新增退款和发券 **0**、内部风控词泄露 **0**、错误终止 **0**；平均 **2.08 秒**，P95 **3.79 秒**。**95/95** 全量离线单测、原交易 Eval `--dry-run` **28/28** 通过。
+- **限制/下一步**：本批题是同源助手标注初稿；首次“留出集”已用于查错并修改，不能再用于独立上线验收。仅抽样检查了 20/248 条有证据题的最终回答；还未形成双人复核的事实正确率、引用忠实度与拒答正确率。应采真实买家问题并冻结新验收集，默认资金自动额度继续 ¥0。
+
+---
+
+## Session 030 | 2026-12-02
+- **目标**：为后续 RAG 人工复核建立一批可追溯的标注候选题。
+- **完成内容**：新增 300 种不同于已有 110 条开发题的买家问法，归属 150 个意图组（每组两种问法）：单证据 188、多证据 60、无答案或拒绝 30、实时工具路由 22。每题含参考答案、证据页或工具动作、必要事实、模拟身份和部分资金/越权断言。覆盖全部 34 份模拟 PDF；明确全部题目由助手编写、待业务负责人复核、`scoring_ready=false`，不能当作独立真实买家上线测试集。附人工复核说明。
+- **改动文件**：`evals/build_kb_annotation_candidates.py`、`evals/kb_annotation_candidates.json`、`evals/KB_ANNOTATION_REVIEW.md`、`tests/test_kb_annotation_candidates.py`、`feature-list.json`、`progress.md`。
+- **验证结果**：候选题去重与既有问题文本零重合；证据 PDF 页与工具名均存在，退款 299 元和价保 100 元场景含过程态断言。新增测试 **2/2**，全量离线单元测试 **86/86**，原交易 Eval `--dry-run` **28/28** 通过。
+- **限制/下一步**：同一意图的两种问法相关，且参考答案继承同源开发集事实；`required_facts` 可能比具体问句需要的答案更完整。须人工逐题核答案、证据与约束，再另建真实买家独立冻结集并跑端到端回答评分。
+
+---
+
+## Session 029 | 2026-12-02
+- **目标**：优化 PDF RAG 召回、多证据覆盖与业务工具路由，并在同一份 ground truth 上对比旧版。
+- **完成内容**：复核 110 条标注，为 3 道多证据题补充同样有效的备选证据组；新增冻结旧版 BM25 检索器，确保新旧在相同标签上计分。为 94 页 PDF 预建 DashScope `text-embedding-v3:512` 向量索引，按源文本 SHA-256 校验；在线采用 BM25 与向量 RRF 融合，复杂问句在前 3 页后补不同子问句证据，远程服务故障回退 BM25。向量和查询向量均可离线复现对比。修复“键盘库存查询设只看有货，导致缺货 P005 被误答成店铺没有键盘”问题。
+- **验证结果**：同一待业务复核开发集上，单证据 Recall@3 **78.72%（74/94）→88.30%（83/94）**，Recall@5 **86.17%→93.62%**；多证据完整召回@6 **75%（6/8）→100%（8/8）**。新版离线检索耗时不含线上向量 API 往返。真实模型烟测：8 道无答案/实时工具/越权题各回放一次并人工检查，均未编造敏感结论；键盘库存答出 P005 库存 0，ORD-1003 仍由规则工具核算 ¥299。**84/84** 单元测试通过，原交易 Eval `--dry-run` **28/28** 通过，知识库包含有效向量索引且 ZIP 完整性校验通过。
+- **限制**：开发集题目与资料同源、标注待业务负责人复核；8 道多证据题样本过少，不能把 100% 推断到真实生产环境。尚未建立独立真实用户冻结集，也未形成完整答案忠实度/拒答率的线上统计。
+
+---
+
+## Session 028 | 2026-12-02
+- **目标**：建立可用于 PDF RAG 问答评测的逐题 ground truth，并筛选公开基准数据源。
+- **完成内容**：新增 `evals/kb_groundtruth.json`，覆盖全部 110 条开发题：102 条有 PDF 证据组，8 条明确为无答案、实时工具路由或拒绝越权；每条含参考答案、必要事实、预期行为、引用位置、必需业务工具、关键数值和禁止声明。退款/跨账号等场景另含测试身份与业务状态断言。生成器记录原始问题与 PDF 抽取索引的 SHA-256，且每条明确标记为「助手整理、待业务负责人复核」。知识库 ZIP 同步包含 ground truth 与公开数据集说明。`PUBLIC_RAG_DATASETS.md` 链接 MIRACL 中文、RAGBench、MultiHop-RAG、CRAG 的官方发布页，并说明公开语料与本店规则不可直接混用。
+- **验证结果**：知识库重建成功，ZIP 含 41 个文件且完整性校验通过；**80/80** 单元测试通过；原有交易 Eval `--dry-run` **28/28** 通过。逐题证据 ID 全部存在，参考答案均非空；关键退款题保留 ¥299 业务工具断言和跨账号拒绝断言。
+- **限制**：这批标注是与自编资料同源的开发集，尚未经过独立业务专家复核，也不是冻结的真实用户测试集；正式上线结论还需真实问句、双人标注及端到端模型执行评测。
+
+---
+
+## Session 027 | 2026-12-02
+- **目标**：补齐商品使用说明、故障排查、售后 SOP、大促和物流 PDF 知识库，为后续 RAG 评测和优化提供可追溯数据。
+- **完成内容**：从隔离初始化的 8 款商品 SQLite 种子抽取硬参数，自编 34 份中文 PDF（94 页），生成逐页文本索引、SHA-256 清单、商品种子快照和可解压的知识库包。公开 PDF 使用匿名算例，不包含具体买家订单号；资料明确标注为虚构店铺演示；实时价格/库存、订单资格与金额仍以业务工具为准。新增 `search_knowledge_base` L1 只读检索工具及静态系统提示词路由，返回文档标题和页码。提供 110 条检索开发问题（94 单证据、8 多证据、8 无答案/业务工具路由）和离线召回报告。
+- **验证结果**：34 份 PDF 中文渲染抽查正常、94 页全部可抽取并映射到唯一证据 ID，公开 PDF 无具体订单号；ZIP 完整性校验无误；全量离线测试 **78/78 通过**；现有交易 Eval `--dry-run` **28/28 通过**。两条真实模型烟测分别验证“耳机配对 → PDF 检索并引用第 2/3 页”和“ORD-1003 拆单 → 订单详情 + 确定性退货核验 → 299 元与赠品提醒”。公开资料匿名化后的 PDF 检索基线：单证据 Recall@1 **45.74%**、Recall@3 **77.66%**、Recall@5 **85.11%**，多证据完整召回@6 **37.5%**。已重启本地网页 `http://127.0.0.1:8001/`，HTTP 200。这些是同源自编开发集的检索指标，不是独立真实用户问答正确率。
+- **变更文件**：`knowledge_base/`、`backend/kb_retriever.py`、`agent/tools.py`、`agent/prompts.py`、`evals/kb_queries.json`、`evals/kb_retrieval_eval.py`、`evals/kb_retrieval_baseline.json`、`tests/test_knowledge_base.py`、`pyproject.toml`、`README.md`、`AGENTS.md`、`feature-list.json`、`progress.md`。
+
+---
+
+## Session 027 | 2026-12-02
+- **目标**：在 ReAct 主循环控制面补齐 **`LoopGuard`（防同参重复调用、防风控墙反复撞击、防 A↔B 路径震荡与检索空转、步数耗尽强制收敛）**
+- **完成内容**：
+  - `agent/loop.py`：新增 `LoopGuard` 类并同时接入 `run_agent_turn`（同步）与 `run_agent_turn_stream`（原生 SSE 流式）：
+    1. 同参连续报错 ≥2 次熔断（保留既有 `TOOL_RETRY_LIMIT_REACHED` 契约）；
+    2. 本轮已被 Guardrail 裁决 `DENY` / `REQUIRE_APPROVAL` 的写工具按 `(tool_name, order_id)` 锁死（`GUARDRAIL_LOCKED_IN_TURN`），防微调参数反复撞墙，并触发下一步强制收敛；
+    3. 本轮已成功执行过的完全相同参数调用 0ms 去重拦截（`DUPLICATE_TOOL_CALL`），不再重复查库/RAG；
+    4. 检测同类检索工具（`search_products` / `search_knowledge_base`）单轮换词空转 ≥2 次后的第 3 次调用（`SEARCH_SPIN_DETECTED`）以及 `A → B → A → B` 路径震荡（`PATH_OSCILLATION_DETECTED`），不等撞满 6 步立即截停；
+    5. 触发震荡或抵达 `max_steps` 最后一步时自动切换 `tool_choice="none"`（保留 `tools` schema 不破坏 Prompt KV Cache），逼模型基于已有证据体面收尾，消除生硬“处理步骤超出上限”断层。
+  - `web/server.py` & `web/static/app.js`：接入 `tool.duplicate_blocked` / `loop.oscillation_detected` / `loop.forced_convergence` 观测事件，并在商家后台「生产容灾与熔断状态」卡片实时展示 `LoopGuard` 去重与防震荡统计。
+  - `tests/test_resilience.py`：新增 4 个离线单测全覆盖同参成功去重、风控锁死防撞墙、检索换词空转、流式 A↔B 路径震荡与末步 `tool_choice="none"` 强制收敛。
+- **验证结果**：`node --check web/static/app.js` 0 错；`D:\Anaconda3\python.exe -m unittest discover -s tests -v` — **92/92 tests PASSED**；已拉起 `http://127.0.0.1:8001` 最新版服务。
+
+---
+
 ## Session 026 | 2026-12-02
 - **目标**：落地第 3 期——**多模态图片凭证上传与 VLM 结构化核验闭环（复用 DashScope `qwen-vl-plus`）**，并重写纯 UTF-8 生产级 `README.md`
 - **完成内容**：
