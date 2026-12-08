@@ -18,7 +18,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from backend import db
+from backend import config, db
 
 # 店铺公开的客观售后规则常量
 NO_REASON_RETURN_DAYS = 7
@@ -62,6 +62,7 @@ def calculate_refund_amount(
     original_amount = Decimal(str(order["original_amount"]))
     coupon_discount = Decimal(str(order["coupon_discount"]))
     paid_amount = Decimal(str(order["paid_amount"]))
+    promo_threshold = Decimal(str(order.get("promo_threshold_at_purchase") or PROMO_COUPON_THRESHOLD))
     has_gift = bool(order["has_gift"])
     gift_desc = str(order.get("gift_desc") or "")
 
@@ -87,11 +88,11 @@ def calculate_refund_amount(
     remaining_qty = total_qty - return_quantity
     remaining_original = (unit_original * remaining_qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    if coupon_discount > 0 and remaining_original < PROMO_COUPON_THRESHOLD:
+    if coupon_discount > 0 and remaining_original < promo_threshold:
         refund_amount = max(Decimal("0"), (paid_amount - remaining_original).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         breakdown = (
             f"部分退货 {return_quantity}/{total_qty} 件：保留 {remaining_qty} 件原价 ¥{remaining_original:.2f}，"
-            f"低于满 ¥{PROMO_COUPON_THRESHOLD:.0f} 减 ¥{coupon_discount:.0f} 门槛，需扣回满减优惠 ¥{coupon_discount:.2f}，"
+            f"低于满 ¥{promo_threshold:.0f} 减 ¥{coupon_discount:.0f} 门槛，需扣回满减优惠 ¥{coupon_discount:.2f}，"
             f"实际应退 ¥{paid_amount:.2f} - ¥{remaining_original:.2f} = ¥{refund_amount:.2f}。"
         )
         promo_clawback = coupon_discount
@@ -143,7 +144,8 @@ def evaluate_return_eligibility(
 
     status = order["status"]
     total_qty = int(order["quantity"])
-    qty = total_qty if return_quantity is None else int(return_quantity)
+    already_returned = int(order.get("refunded_quantity") or 0)
+    qty = (total_qty - already_returned) if return_quantity is None else int(return_quantity)
 
     # 0. 防重复退款：已退款或退款中直接拦截
     if status in ("已退款", "退款中"):
@@ -156,15 +158,16 @@ def evaluate_return_eligibility(
             "explanation": f"订单 {order['order_id']} 当前状态为【{status}】，不可重复申请退货或退款。",
         }
 
-    # 校验退货件数合法性
-    if qty <= 0 or qty > total_qty:
+    remaining_qty = total_qty - already_returned
+    # 部分退货按剩余可退件数核验，避免再次退同一件。
+    if qty <= 0 or qty > remaining_qty:
         return {
             "found": True,
             "eligible": False,
             "decision_code": "INVALID_RETURN_QUANTITY",
             "order_quantity": total_qty,
             "refund_amount": 0.0,
-            "explanation": f"退货件数不合法：订单共购买 {total_qty} 件，请求退货 {qty} 件。",
+            "explanation": f"退货件数不合法：当前剩余可退 {remaining_qty} 件，请求退货 {qty} 件。",
         }
 
     # 1. 待发货订单：发货前拦截取消（仅支持整单取消）
@@ -234,7 +237,8 @@ def evaluate_return_eligibility(
             }
 
         # 3.2 超过 7 天无理由时效（区分仍在质保期内 vs 已过保）
-        if days_delivered is not None and days_delivered > NO_REASON_RETURN_DAYS:
+        return_days = config.get_policy_config(db_path, connection).return_window_days
+        if days_delivered is not None and days_delivered > return_days:
             in_warranty = days_delivered <= warranty_days
             alt_tip = (
                 f"若商品存在质量/功能故障，仍在 {warranty_days} 天质保期内，可走免费保修或换新。"
@@ -248,8 +252,8 @@ def evaluate_return_eligibility(
                 "days_since_delivered": days_delivered,
                 "in_warranty": in_warranty,
                 "refund_amount": 0.0,
-                "suggested_action": f"已签收 {days_delivered} 天，超出 {NO_REASON_RETURN_DAYS} 天无理由时限。{alt_tip}",
-                "explanation": f"订单已签收 {days_delivered} 天，超过 {NO_REASON_RETURN_DAYS} 天无理由退货期。",
+                "suggested_action": f"已签收 {days_delivered} 天，超出 {return_days} 天无理由时限。{alt_tip}",
+                "explanation": f"订单已签收 {days_delivered} 天，超过 {return_days} 天无理由退货期。",
             }
 
         # 3.3 3C 激活不可无理由（如耳机/平板 ORD-1002 / ORD-1004 / ORD-1010）
@@ -269,7 +273,13 @@ def evaluate_return_eligibility(
             }
 
         # 3.4 客观符合 7 天无理由（精确算出全退或满减拆单金额）
-        calc = calculate_refund_amount(order, qty)
+        calc = calculate_refund_amount(order, already_returned + qty)
+        if already_returned:
+            with db.get_connection(db_path, connection) as conn:
+                prior = conn.execute("SELECT COALESCE(SUM(amount),0) FROM tickets WHERE order_id=? AND user_id=? AND ticket_type='退货退款' AND status='已完结'", (order_id, user_id)).fetchone()[0]
+            calc["refund_amount"] = float(Decimal(str(calc["refund_amount"])) - Decimal(str(prior)))
+            calc["return_quantity"] = qty
+            calc["calculation_breakdown"] += f" 本次新增退 {qty} 件，扣除此前已退 ¥{float(prior):.2f}，本次可退 ¥{calc['refund_amount']:.2f}。"
         return {
             "found": True,
             "eligible": True,
@@ -285,7 +295,12 @@ def evaluate_return_eligibility(
 
     if reason_type in ("quality_issue", "damaged_in_transit"):
         if days_delivered is not None and days_delivered <= warranty_days:
-            calc = calculate_refund_amount(order, qty)
+            calc = calculate_refund_amount(order, already_returned + qty)
+            if already_returned:
+                with db.get_connection(db_path, connection) as conn:
+                    prior = conn.execute("SELECT COALESCE(SUM(amount),0) FROM tickets WHERE order_id=? AND user_id=? AND ticket_type='退货退款' AND status='已完结'", (order_id, user_id)).fetchone()[0]
+                calc["refund_amount"] = float(Decimal(str(calc["refund_amount"])) - Decimal(str(prior)))
+                calc["return_quantity"] = qty
             return {
                 "found": True,
                 "eligible": True,

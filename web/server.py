@@ -17,7 +17,7 @@ from agent.disclosure import public_payload
 from agent.checkpoint import CheckpointError, RunBusyError, RequestConflictError
 from agent.llm import create_llm_client
 from agent.loop import TurnCancelledError
-from backend import db
+from backend import db, merchant_data
 from backend.auth import AuthService, LoginError, LoginRateLimited
 from application.chat import ChatService, ServiceDrainingError, _canonical_session_id, DEFAULT_HISTORY_PAGE_SIZE, MAX_MESSAGE_LENGTH
 from web.auth import AuthBoundary, AccessDenied, read_token, csrf_token, session_cookie
@@ -30,6 +30,7 @@ from execution.store import QueueFullError
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
 MAX_BODY_BYTES = 16 * 1024
 MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024
+MAX_MERCHANT_UPLOAD_BODY_BYTES = 12 * 1024 * 1024
 
 
 def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 8000,
@@ -167,6 +168,12 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
 
             if path == "/api/session":
                 self._json(HTTPStatus.OK, service.public_state(user_id))
+                return
+
+            if path == "/api/merchant/catalog-template":
+                template = (",".join(merchant_data.PRODUCT_COLUMNS) + "\n"
+                    "SKU-001,示例充电器,充电配件,199.00,20,1,0,365,USB-C 65W\n")
+                self._send(HTTPStatus.OK, ("\ufeff" + template).encode("utf-8"), "text/csv; charset=utf-8")
                 return
 
             if path.startswith('/api/tasks/') and queued:
@@ -416,6 +423,8 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                 "/api/feedback",
                 "/api/merchant/feedback",
                 "/api/merchant/config",
+                "/api/merchant/import/catalog",
+                "/api/merchant/import/pdf",
                 "/api/merchant/approvals/resolve",
                 "/api/merchant/profile-cron/run",
                 "/api/merchant/evolution/draft",
@@ -441,9 +450,9 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                     result = service.run_profile_cron_now(user_id=user_id)
                 else:
                     payload = self._read_json(
-                        max_bytes=MAX_UPLOAD_BODY_BYTES
-                        if path == "/api/upload/evidence"
-                        else MAX_BODY_BYTES
+                        max_bytes=(MAX_UPLOAD_BODY_BYTES if path == "/api/upload/evidence"
+                                   else MAX_MERCHANT_UPLOAD_BODY_BYTES if path.startswith("/api/merchant/import/")
+                                   else MAX_BODY_BYTES)
                     )
                     if actor.role == 'merchant':
                         user_id = self._merchant_target(payload.get('user_id', ''))
@@ -477,6 +486,10 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
                         result = service.submit_feedback(user_id, payload)
                     elif path == "/api/merchant/config":
                         result = service.update_merchant_config(payload)
+                    elif path == "/api/merchant/import/catalog":
+                        result = service.import_catalog_csv(payload)
+                    elif path == "/api/merchant/import/pdf":
+                        result = service.import_policy_pdf(payload)
                     elif path == "/api/merchant/evolution/draft":
                         result = service.draft_evolution_lesson(user_id, payload)
                     elif path == "/api/merchant/evolution/create":

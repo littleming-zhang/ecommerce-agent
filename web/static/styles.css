@@ -58,6 +58,8 @@ button,select,textarea,input{font:inherit}
 .suggestion b{margin-left:auto;color:#aab6cd;font-size:13px;font-weight:400}
 .suggestion:hover{border-color:#90acf0;transform:translateY(-2px);box-shadow:0 8px 18px rgba(44,81,150,.07)}
 .composer-area{border-top:1px solid #eef0f3;padding:15px 20px 13px;flex-shrink:0}
+.evidence-order-field{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12px;color:#52617b}
+.evidence-order-field select{min-height:36px;max-width:70%;border:1px solid #dbe2ed;border-radius:8px;background:#fff;color:#263754;padding:6px}
 .composer{border:1px solid #e0e5ed;border-radius:11px;background:#fff;display:flex;align-items:end;gap:8px;padding:7px 7px 7px 14px;box-shadow:0 2px 8px rgba(26,47,84,.025)}
 .composer:focus-within{border-color:#8aabed;box-shadow:0 0 0 3px #eef4ff}
 .composer textarea{flex:1;min-width:0;max-height:150px;min-height:34px;resize:none;border:0;outline:0;padding:8px 0 4px;font-size:12px;line-height:1.6;color:#243047}
@@ -135,6 +137,11 @@ button,select,textarea,input{font:inherit}
 .primary-btn:hover{background:#315ec2}
 
 .policy-form{display:flex;flex-direction:column;gap:14px}
+.onboarding-panel .field{display:flex;flex-direction:column;gap:6px}
+.onboarding-panel input,.onboarding-panel select{max-width:100%;min-height:44px}
+.onboarding-panel .btn-row button{min-height:44px}
+.onboarding-panel a{color:#2157a3;text-decoration:underline}
+.import-result{min-height:54px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fb;border:1px solid #e5eaf1;border-radius:10px;padding:10px;font-size:13px;line-height:1.5;font-family:inherit;color:#27364a}
 .field label{display:block;font-size:12px;font-weight:650;color:#28344b;margin-bottom:5px}
 .field input[type="number"]{width:100%;padding:9px 10px;border:1px solid #dce2ec;border-radius:9px;font-size:13px;outline:none}
 .field input[type="number"]:focus{border-color:#5e87e4}

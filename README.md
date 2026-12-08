@@ -22,6 +22,9 @@
 | **受控自进化飞轮** | 买家点踩/后台标错捕错 → AI 起草纠偏经验（`PENDING_REVIEW` 严禁直写）→ 确定性反投毒安全门禁 → Slot 4 按需 BM25 检索（零破坏 KV Cache）→ 一键沉淀线上回归 Eval 用例 | [`agent/evolution.py`](agent/evolution.py) |
 | **真人工接管 + 出站护栏** | `BOT_ACTIVE ↔ HUMAN_ASSIGNED` 状态机、买家高情绪预警、商家后台一键接入并直发人工回复（接管期间 AI 0 LLM 彻底静默）、结案交还 AI；运行时出站护栏自动脱敏内部风控词与 PII | [`agent/handoff.py`](agent/handoff.py), [`agent/output_guard.py`](agent/output_guard.py) |
 | **多模态 VLM 凭证核验** | 二进制魔数校验（PNG/JPG/WebP ≤4MB）安全落盘 → 复用 DashScope Key 调用 `qwen-vl-plus` 提取结构化 JSON（离线自动降级留档）→ 仅注入 ~100 字精简事实给主模型（绝不塞 base64 拖慢 KV Cache），原图缩略图双视角同步展示 | [`agent/vision.py`](agent/vision.py) |
+| **交易状态与恢复** | 质量/破损退款关联归属已验证的图片凭证并强制人工审批；部分退款保留剩余件数和金额；发货前取消原子回补库存；草稿 15 分钟过期并在确认时重验价格与促销；图片对话持久化检查点 | [`backend/finance.py`](backend/finance.py), [`agent/vision.py`](agent/vision.py) |
+| **标准业务适配层** | `CommercePort`、`PolicyPort`、`FinancePort`；内置 SQLite 沙盒与 MCP Streamable HTTP 客户端；外部资金结果未知时只查原申请，不自动重试 | [`integrations/README.md`](integrations/README.md) |
+| **商家自带数据** | 工作台上传 CSV 商品表、公开 PDF 售后政策与说明书，先预览后发布；可配置退货天数、满减门槛/金额和自动放权额度 | [`backend/merchant_data.py`](backend/merchant_data.py), [`web/static/merchant.html`](web/static/merchant.html) |
 
 ---
 
@@ -37,9 +40,13 @@
 | Prompt KV Cache 命中率 | 84.1% | **89.2%** | +5.1% |
 | 单轮平均推理成本 | ¥0.0089 | **¥0.00813 / case** | 成本下降 8.7% |
 
+上表是既有版本的实测记录。M6 新增交易、MCP 与商家导入能力已有离线回归和 28 条 Eval 剧本 dry-run；完整付费模型红队与跨系统对账尚需在目标环境重新执行，不能将旧指标当作新能力的实测成绩。
+
 ---
 
 ## 快速启动
+
+商家登录后在工作台「数据接入」上传商品 CSV 与可复制文字的 PDF，发布后买家可以立即检索和咨询；「业务规则」调整退货期限、满减和自动额度。商品表可从工作台下载模板。MCP 接入的配置、26 个工具契约及外部系统对账责任见 [业务适配层说明](integrations/README.md)。
 
 ### 1. 环境准备
 需要 Python >= 3.11（本项目使用标准库、`openai`、`python-dotenv`、`redis` 与 `rq`）。

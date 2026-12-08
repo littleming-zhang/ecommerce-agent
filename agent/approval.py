@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import db
+from integrations.ports import get_adapter
 
 
 def _ensure_tables(db_path: Path) -> None:
@@ -63,19 +64,7 @@ def find_pending_approval(
     """查询同一订单是否已有待审批的同类写操作（防止重复提交与并发双退）。"""
     if not order_id:
         return None
-    _ensure_tables(db_path)
-    oid = order_id.strip().upper()
-    with db.get_connection(db_path) as conn:
-        row = conn.execute(
-            """
-            SELECT * FROM approvals
-            WHERE user_id = ? AND order_id = ? AND tool_name = ? AND status = 'PENDING'
-            ORDER BY created_at DESC
-            LIMIT 1
-            """,
-            (user_id, oid, tool_name),
-        ).fetchone()
-        return dict(row) if row else None
+    return get_adapter(db_path).policy.pending_approval(user_id, order_id, tool_name)
 
 
 def create_pending_approval(
@@ -84,10 +73,9 @@ def create_pending_approval(
     db_path: Path = db.DEFAULT_DB_PATH, request_key: str | None = None,
 ) -> dict[str, Any]:
     """会话适配层；审批业务记录与资金结果归后端服务管理。"""
-    from backend import finance
-    return finance.create_pending(session_id=session_id, user_id=user_id, order_id=order_id,
+    return get_adapter(db_path).finance.create_pending(session_id=session_id, user_id=user_id, order_id=order_id,
         tool_name=tool_name, tool_args=tool_args, computed_amount=computed_amount,
-        audit_reason=audit_reason, rule_code=rule_code, db_path=db_path, request_key=request_key)
+        audit_reason=audit_reason, rule_code=rule_code, request_key=request_key)
 
 
 def list_approvals(
@@ -96,35 +84,17 @@ def list_approvals(
     db_path: Path = db.DEFAULT_DB_PATH,
 ) -> list[dict[str, Any]]:
     """商家后台查询审批队列（可按 PENDING / APPROVED / REJECTED 过滤）。"""
-    _ensure_tables(db_path)
-    query = "SELECT * FROM approvals WHERE 1=1"
-    params: list[Any] = []
-    if status:
-        query += " AND status = ?"
-        params.append(status.strip().upper())
-    if user_id:
-        query += " AND user_id = ?"
-        params.append(user_id.strip())
-    query += " ORDER BY created_at DESC"
-
-    with db.get_connection(db_path) as conn:
-        rows = conn.execute(query, params).fetchall()
-        results: list[dict[str, Any]] = []
-        for r in rows:
-            item = dict(r)
-            item["tool_args"] = json.loads(item["tool_args_json"] or "{}")
-            results.append(item)
-        return results
+    results = get_adapter(db_path).finance.list_approvals()
+    return [item for item in results
+            if (not status or item["status"] == status.strip().upper())
+            and (not user_id or item["user_id"] == user_id.strip())]
 
 
 def resolve_approval(
     approval_id: str, approve: bool, decision_note: str = "",
     db_path: Path = db.DEFAULT_DB_PATH, internal_note: str = "",
 ) -> dict[str, Any]:
-    from backend import finance
-    from agent.disclosure import public_note
-    return finance.resolve_approval(approval_id, approve, decision_note, db_path,
-                                    public_note=public_note(decision_note), internal_note=internal_note)
+    return get_adapter(db_path).finance.resolve_approval(approval_id, approve, decision_note, internal_note)
 
 
 def consume_session_events(

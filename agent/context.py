@@ -28,11 +28,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from agent import evolution, memory
+from agent import evolution, handoff, memory
 from agent.disclosure import public_messages, sanitize_text
 from agent.hooks import HookManager
 from agent.prompts import ConversationContext
-from backend import db
+from backend import config, db
+from integrations.ports import get_adapter
 
 StatusCallback = Callable[[str], None]
 
@@ -782,6 +783,34 @@ class ContextManager:
                     },
                 )
 
+        # 商家可变的公开政策只进入尾部，金额仍必须由确定性工具核验。
+        try:
+            store_rules = get_adapter(db_path).policy.merchant_config()
+            defaults = config.MerchantPolicyConfig().to_dict()
+            public_keys = ("return_window_days", "promo_threshold", "promo_discount")
+            if any(store_rules.get(key) != defaults[key] for key in public_keys):
+                rule_text = (f"[当前店铺公开规则] 无理由退货期限 {store_rules['return_window_days']} 天；"
+                             f"新订单满 ¥{store_rules['promo_threshold']:.2f} 减 ¥{store_rules['promo_discount']:.2f}。"
+                             " 历史订单依照下单时优惠重算；最终资格和金额以业务工具为准。")
+                insert_pos = next((i for i in range(len(assembled) - 1, 0, -1) if assembled[i].get("role") == "user"), len(assembled))
+                assembled.insert(insert_pos, {"role": "system", "content": rule_text})
+                est_tokens = estimate_messages_tokens(assembled)
+        except Exception:
+            pass
+
+        # 仅在尾部注入当轮服务语气，静态 Prompt 前缀仍可缓存。
+        try:
+            sentiment = handoff.get_handoff_state(user_id, db_path=db_path)
+        except Exception:
+            sentiment = {"sentiment_level": "normal", "mode": "BOT_ACTIVE"}
+        level = sentiment.get("sentiment_level")
+        if sentiment.get("mode") == "BOT_ACTIVE" and level in ("elevated", "high"):
+            guidance = ("买家持续不满：先承认具体问题，简洁说明已核实事实和下一步；如要求人工则立即转接。"
+                        if level == "high" else "买家有不满：先回应具体困扰，再说明可执行的下一步。")
+            insert_pos = next((i for i in range(len(assembled) - 1, 0, -1) if assembled[i].get("role") == "user"), len(assembled))
+            assembled.insert(insert_pos, {"role": "system", "content": f"[本轮服务语气提示] {guidance} 不得因情绪跳过资格、审批或资金风控。"})
+            est_tokens = estimate_messages_tokens(assembled)
+
         context.last_context_stats = {
             "estimated_tokens": est_tokens,
             "high_watermark_tokens": self.config.high_watermark_tokens,
@@ -789,6 +818,7 @@ class ContextManager:
             "sanitized_bad_tool_pairs": sanitize_stats["dropped_bad_tool_pairs"],
             "enriched_latest_bad_tools": sanitize_stats["enriched_latest_bad_tools"],
             "matched_lesson_ids": [l["lesson_id"] for l in matched_lessons],
+            "sentiment_level": level,
             "stage1_folded_tools": stage1_folded,
             "stage3_emergency_folded_tools": emergency_folded,
             "compacted_this_step": compacted_this_step,

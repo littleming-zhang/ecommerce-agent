@@ -2,7 +2,7 @@
   "project": "ecommerce-agent",
   "description": "3C 电商智能客服 Agent：从单文件 loop.py 起步，按 DESIGN.md 蓝图逐个长出完整生产级能力",
   "version": "0.2.0",
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-08",
   "features": [
     {
       "id": "F-000",
@@ -588,6 +588,55 @@
         "progress.md",
         "feature-list.json"
       ],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-020",
+      "milestone": "M6",
+      "title": "交易与图片凭证完整闭环",
+      "description": "质量破损审批、部分退款、库存回补、草稿时效与重报价、凭证检查点及情绪 Slot 4。",
+      "depends_on": ["F-005", "F-015", "F-017"],
+      "acceptance_criteria": [
+        "质量和破损退款必须绑定当前买家已核实订单的图片凭证，并在任何自动额度下先进入人工审批",
+        "同订单两次部分退款按剩余件数与历史已退金额计算，只有全部退完才进入已退款；原申请重放不得多退",
+        "发货前整单取消的退款、订单状态、物流取消和库存回补处于同一事务，幂等重放不二次补库存",
+        "草稿 15 分钟 TTL，到期与商品价格或促销变化均阻止按旧报价下单，确认时原子扣库存",
+        "上传图片留档与模型对话绑定持久 run_id，完成发布可重放，视觉自由文本不进入主模型指令，情绪提示仅作用于 Slot 4"
+      ],
+      "files": ["backend/policy.py", "backend/finance.py", "backend/actions.py", "agent/vision.py", "agent/memory.py", "agent/context.py", "application/chat.py", "evals/cases.json", "tests/test_productization.py", "tests/test_vision.py"],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-021",
+      "milestone": "M6",
+      "title": "标准业务 Port 与 MCP Tool Adapter",
+      "description": "Agent 业务工具与风控经 Port 访问业务系统；SQLite 默认实现与真实 MCP Streamable HTTP 接入。",
+      "depends_on": ["F-020"],
+      "acceptance_criteria": [
+        "CommercePort、PolicyPort、FinancePort 覆盖商品、订单、物流、库存、规则、审批和资金申请路径",
+        "默认 SQLiteSandboxAdapter 保持原有离线行为，MCPToolAdapter 可通过 HTTPS 及服务端凭证连接外部工具",
+        "参考 MCP 服务具备完整工具签名，真实 HTTP 调用可核验订单、政策与资金状态",
+        "外部写操作使用服务端稳定 request_key；资金超时及检查点恢复只查原申请，结果未知时停止重放"
+      ],
+      "files": ["integrations/ports.py", "integrations/sqlite_adapter.py", "integrations/mcp_adapter.py", "integrations/mcp_reference_server.py", "integrations/README.md", "agent/tools.py", "agent/guardrail.py", "tests/test_mcp_adapter.py"],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-022",
+      "milestone": "M6",
+      "title": "商家自带商品、PDF 与可视化策略",
+      "description": "商家工作台的 CSV/PDF 预览和发布，以及退货天数、满减和自动额度配置。",
+      "depends_on": ["F-020"],
+      "acceptance_criteria": [
+        "商家角色才能调用导入接口，CSV 全表校验后原子发布并切换买家商品检索范围",
+        "PDF 限制大小、页数与可提取文字，发布后买家检索立即引用商家公开资料且不读内部稿",
+        "可视化规则写入确定性策略引擎；满减历史订单保留下单时门槛；默认自动额度仍为零",
+        "预览不改变业务数据，错误数据整批拒绝；HTTP 权限和离线回归通过"
+      ],
+      "files": ["backend/merchant_data.py", "backend/config.py", "backend/db.py", "backend/kb_retriever.py", "web/server.py", "web/static/merchant.html", "web/static/merchant.js", "tests/test_productization.py", "tests/test_web.py"],
       "status": "done",
       "passes": true
     }

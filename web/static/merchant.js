@@ -30,6 +30,9 @@ const cfgRefund = document.querySelector('#cfg-refund');
 const cfgPp = document.querySelector('#cfg-pp');
 const cfgCoupon = document.querySelector('#cfg-coupon');
 const cfgHighRisk = document.querySelector('#cfg-high-risk');
+const cfgReturnDays = document.querySelector('#cfg-return-days');
+const cfgPromoThreshold = document.querySelector('#cfg-promo-threshold');
+const cfgPromoDiscount = document.querySelector('#cfg-promo-discount');
 const refreshMerchantBtn = document.querySelector('#refresh-merchant-btn');
 const resetDemoBtn = document.querySelector('#reset-demo-btn');
 
@@ -859,6 +862,9 @@ function renderMerchantState(data) {
     cfgPp.value = data.config.auto_price_protection_limit;
     cfgCoupon.value = data.config.auto_coupon_limit;
     cfgHighRisk.checked = Boolean(data.config.high_risk_always_manual);
+    cfgReturnDays.value = data.config.return_window_days;
+    cfgPromoThreshold.value = data.config.promo_threshold;
+    cfgPromoDiscount.value = data.config.promo_discount;
   }
 
   renderApprovals(data.approvals);
@@ -900,7 +906,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-[cfgRefund, cfgPp, cfgCoupon, cfgHighRisk].forEach(el => {
+[cfgRefund, cfgPp, cfgCoupon, cfgHighRisk, cfgReturnDays, cfgPromoThreshold, cfgPromoDiscount].forEach(el => {
   el.addEventListener('input', () => { configDirty = true; });
   el.addEventListener('change', () => { configDirty = true; });
 });
@@ -915,6 +921,9 @@ policyForm.addEventListener('submit', async event => {
         auto_price_protection_limit: Number(cfgPp.value || 0),
         auto_coupon_limit: Number(cfgCoupon.value || 0),
         high_risk_always_manual: cfgHighRisk.checked,
+        return_window_days: Number(cfgReturnDays.value),
+        promo_threshold: Number(cfgPromoThreshold.value),
+        promo_discount: Number(cfgPromoDiscount.value),
       }),
     });
     configDirty = false;
@@ -923,6 +932,73 @@ policyForm.addEventListener('submit', async event => {
   } catch (error) {
     showMerchantToast(error.message, true);
   }
+});
+
+const catalogFile = document.querySelector('#catalog-file');
+const pdfFile = document.querySelector('#pdf-file');
+const catalogPublish = document.querySelector('#catalog-publish');
+const pdfPublish = document.querySelector('#pdf-publish');
+const catalogResult = document.querySelector('#catalog-result');
+const pdfResult = document.querySelector('#pdf-result');
+let catalogPayload = null;
+let pdfPayload = null;
+function readFileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('文件读取失败'));
+    reader.readAsDataURL(file);
+  });
+}
+catalogFile.addEventListener('change', () => { catalogPayload = null; catalogPublish.disabled = true; catalogResult.textContent = ''; });
+pdfFile.addEventListener('change', () => { pdfPayload = null; pdfPublish.disabled = true; pdfResult.textContent = ''; });
+document.querySelector('#catalog-preview').addEventListener('click', async () => {
+  const file = catalogFile.files?.[0];
+  if (!file) { catalogResult.textContent = '请选择 CSV 文件。'; return; }
+  if (file.size > 2 * 1024 * 1024) { catalogResult.textContent = 'CSV 不能超过 2 MB。'; return; }
+  catalogResult.textContent = '正在校验商品表…';
+  try {
+    const data_url = await readFileDataUrl(file);
+    const result = await request('/api/merchant/import/catalog', { method: 'POST', body: JSON.stringify({ data_url, preview: true }) });
+    catalogPayload = { data_url };
+    catalogPublish.disabled = false;
+    catalogResult.textContent = `已校验 ${result.count} 件商品。\n` + result.sample.map(p => `${p.product_id} · ${p.name} · ¥${p.price}`).join('\n');
+  } catch (error) { catalogResult.textContent = error.message; }
+});
+catalogPublish.addEventListener('click', async () => {
+  if (!catalogPayload) return;
+  catalogPublish.disabled = true;
+  catalogResult.textContent = '正在发布商品表…';
+  try {
+    const result = await request('/api/merchant/import/catalog', { method: 'POST', body: JSON.stringify(catalogPayload) });
+    catalogResult.textContent = `已发布 ${result.count} 件商品，买家现在可以检索和下单。`;
+    showMerchantToast('商品表已发布');
+  } catch (error) { catalogResult.textContent = error.message; catalogPublish.disabled = false; }
+});
+document.querySelector('#pdf-preview').addEventListener('click', async () => {
+  const file = pdfFile.files?.[0];
+  const title = document.querySelector('#pdf-title').value.trim();
+  const category = document.querySelector('#pdf-category').value;
+  if (!file || !title) { pdfResult.textContent = '请填写标题并选择 PDF。'; return; }
+  if (file.size > 8 * 1024 * 1024) { pdfResult.textContent = 'PDF 不能超过 8 MB。'; return; }
+  pdfResult.textContent = '正在提取并校验 PDF 页面…';
+  try {
+    const data_url = await readFileDataUrl(file);
+    const result = await request('/api/merchant/import/pdf', { method: 'POST', body: JSON.stringify({ data_url, title, category, preview: true }) });
+    pdfPayload = { data_url, title, category };
+    pdfPublish.disabled = false;
+    pdfResult.textContent = `已提取 ${result.pages} 页。首页预览：\n${result.sample}`;
+  } catch (error) { pdfResult.textContent = error.message; }
+});
+pdfPublish.addEventListener('click', async () => {
+  if (!pdfPayload) return;
+  pdfPublish.disabled = true;
+  pdfResult.textContent = '正在发布公开资料…';
+  try {
+    const result = await request('/api/merchant/import/pdf', { method: 'POST', body: JSON.stringify(pdfPayload) });
+    pdfResult.textContent = `已发布 ${result.pages} 页，资料编号 ${result.doc_id}。`;
+    showMerchantToast('公开资料已发布');
+  } catch (error) { pdfResult.textContent = error.message; pdfPublish.disabled = false; }
 });
 
 refreshMerchantBtn.addEventListener('click', () => {

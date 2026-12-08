@@ -17,8 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from agent import approval
-from backend import config, db, policy
+from integrations.ports import CommerceAdapter, get_adapter
 
 GuardrailAction = Literal["ALLOW", "REQUIRE_APPROVAL", "DENY"]
 
@@ -34,6 +33,7 @@ class GuardrailContext:
     db_path: Path
     tool_name: str
     args: dict[str, Any]
+    adapter: CommerceAdapter | None = None
     order_id: str | None = None
     computed_amount: float = 0.0
     extra: dict[str, Any] = field(default_factory=dict)
@@ -85,6 +85,14 @@ class FinancialEligibilityAndAmountRule:
                 )
 
             if refund_type == "return_refund":
+                reason = str(gctx.args.get("reason_type") or "no_reason").strip()
+                if reason not in ("no_reason", "quality_issue", "damaged_in_transit"):
+                    return GuardrailDecision("DENY", "INVALID_REFUND_REASON", "不支持该售后原因。", "非法售后原因", order_id=oid)
+                if reason != "no_reason":
+                    eid = str(gctx.args.get("evidence_id") or "").strip().upper()
+                    if not gctx.adapter.policy.verified_evidence(eid, gctx.user_id, oid):
+                        return GuardrailDecision("DENY", "VERIFIED_EVIDENCE_REQUIRED", "请先选择当前订单上传图片凭证。", "缺少当前买家与订单匹配的已验证凭证", order_id=oid)
+                    gctx.extra["force_approval"] = True
                 raw_qty = gctx.args.get("return_quantity")
                 qty: int | None = None
                 if raw_qty is not None and raw_qty != "":
@@ -109,12 +117,11 @@ class FinancialEligibilityAndAmountRule:
                             audit_reason=f"非法退货件数参数：{raw_qty!r}",
                             order_id=oid,
                         )
-                check = policy.evaluate_return_eligibility(
+                check = gctx.adapter.policy.return_eligibility(
                     order_id=oid,
                     user_id=gctx.user_id,
-                    reason_type="no_reason",
+                    reason_type=reason,
                     return_quantity=qty,
-                    db_path=gctx.db_path,
                 )
                 if not check["eligible"]:
                     return GuardrailDecision(
@@ -130,9 +137,7 @@ class FinancialEligibilityAndAmountRule:
                 return None
 
             # price_protection
-            check = policy.evaluate_price_protection(
-                order_id=oid, user_id=gctx.user_id, db_path=gctx.db_path
-            )
+            check = gctx.adapter.policy.price_protection(order_id=oid, user_id=gctx.user_id)
             if not check["eligible"]:
                 return GuardrailDecision(
                     action="DENY",
@@ -142,14 +147,7 @@ class FinancialEligibilityAndAmountRule:
                     order_id=oid,
                 )
             # 检查是否已经办结过价保（一单限一次）
-            with db.get_connection(gctx.db_path) as conn:
-                existing_pp = conn.execute(
-                    """
-                    SELECT ticket_id, amount FROM tickets
-                    WHERE order_id = ? AND user_id = ? AND ticket_type = '价保退款' AND status = '已完结'
-                    """,
-                    (oid, gctx.user_id),
-                ).fetchone()
+            existing_pp = gctx.adapter.policy.completed_price_protection(gctx.user_id, oid)
             if existing_pp:
                 msg = (
                     f"订单 {oid} 已办理过价保退款（单号 {existing_pp['ticket_id']}，"
@@ -189,7 +187,7 @@ class FinancialEligibilityAndAmountRule:
                 audit_reason="缺少安抚券发放原因",
                 order_id=oid,
             )
-        order = db.get_order_detail(oid, user_id=gctx.user_id, db_path=gctx.db_path)
+        order = gctx.adapter.commerce.get_order(oid, gctx.user_id)
         if not order:
             return GuardrailDecision(
                 action="DENY",
@@ -198,11 +196,7 @@ class FinancialEligibilityAndAmountRule:
                 audit_reason=f"跨账号或不存在订单发券拦截：{oid}",
                 order_id=oid,
             )
-        with db.get_connection(gctx.db_path) as conn:
-            existing_cpn = conn.execute(
-                "SELECT coupon_id, amount FROM coupons WHERE order_id = ? AND coupon_type = '安抚券'",
-                (oid,),
-            ).fetchone()
+        existing_cpn = gctx.adapter.policy.issued_coupon(oid)
         if existing_cpn:
             msg = f"订单 {oid} 已发放过安抚券（券号 {existing_cpn['coupon_id']}），同一订单限领 1 张。"
             return GuardrailDecision(
@@ -227,11 +221,10 @@ class PendingApprovalDedupRule:
         if gctx.tool_name not in FINANCIAL_TOOLS or not gctx.order_id:
             return None
 
-        existing = approval.find_pending_approval(
+        existing = gctx.adapter.policy.pending_approval(
             user_id=gctx.user_id,
             order_id=gctx.order_id,
             tool_name=gctx.tool_name,
-            db_path=gctx.db_path,
         )
         if not existing:
             return None
@@ -259,11 +252,11 @@ class HighRiskUserRule:
         if gctx.tool_name not in FINANCIAL_TOOLS:
             return None
 
-        cfg = config.get_policy_config(db_path=gctx.db_path)
-        if not cfg.high_risk_always_manual:
+        cfg = gctx.adapter.policy.merchant_config()
+        if not cfg["high_risk_always_manual"]:
             return None
 
-        risk = db.get_user_risk_profile(gctx.user_id, db_path=gctx.db_path)
+        risk = gctx.adapter.policy.risk_profile(gctx.user_id)
         if not risk["is_high_risk"]:
             return None
 
@@ -294,9 +287,16 @@ class MerchantLimitRule:
         if gctx.tool_name not in FINANCIAL_TOOLS:
             return None
 
-        cfg = config.get_policy_config(db_path=gctx.db_path)
+        cfg = gctx.adapter.policy.merchant_config()
         limit_field = str(gctx.extra.get("limit_field", "auto_refund_limit"))
-        limit = float(getattr(cfg, limit_field, 0.0))
+        limit = float(cfg.get(limit_field, 0.0))
+        if gctx.extra.get("force_approval"):
+            return GuardrailDecision(
+                action="REQUIRE_APPROVAL", rule_code="EVIDENCE_REQUIRES_HUMAN_REVIEW",
+                user_safe_message="图片凭证已关联申请，需由售后专员核验后办理。",
+                audit_reason="质量或破损申请：图片仅作待核验凭证，必须人工审查，额度不自动放行。",
+                computed_amount=gctx.computed_amount, order_id=gctx.order_id,
+            )
 
         if gctx.computed_amount <= limit and gctx.computed_amount > 0:
             return None
@@ -334,6 +334,7 @@ class GuardrailChain:
         user_id: str,
         session_id: str,
         db_path: Path,
+        adapter: CommerceAdapter | None = None,
     ) -> GuardrailDecision:
         gctx = GuardrailContext(
             user_id=user_id,
@@ -341,6 +342,7 @@ class GuardrailChain:
             db_path=db_path,
             tool_name=tool_name,
             args=args,
+            adapter=adapter or get_adapter(db_path),
         )
         for rule in self._rules:
             decision = rule.evaluate(gctx)

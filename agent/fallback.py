@@ -6,7 +6,6 @@ import re
 from typing import Any
 
 from agent.tools import ToolContext, is_write_tool
-from backend import actions, db
 
 _ORDER_ID_RE = re.compile(r"\bORD-[A-Za-z0-9]+\b", re.IGNORECASE)
 _AFTERSALES_HINT_RE = re.compile(
@@ -55,18 +54,16 @@ def build_offline_fallback_reply(user_input: str, tool_ctx: ToolContext) -> tupl
         # IDOR 安全校验：只有确认属于当前买家的订单号才绑定到工单，否则 order_id=None
         verified_oid: str | None = None
         if candidate_oid:
-            owned = db.get_order_detail(
-                candidate_oid, user_id=tool_ctx.user_id, db_path=tool_ctx.db_path
-            )
+            owned = tool_ctx.adapter.commerce.get_order(candidate_oid, tool_ctx.user_id)
             if owned is not None:
                 verified_oid = candidate_oid
         try:
-            esc = actions.escalate_to_human(
+            esc = tool_ctx.adapter.commerce.escalate(
                 user_id=tool_ctx.user_id,
                 order_id=verified_oid,
                 summary=f"[系统L3自动兜底建单] 模型线路临时繁忙，买家原诉求：{user_input[:200]}",
                 suggested_plan="人工专员优先回访核实并跟进处理",
-                db_path=tool_ctx.db_path,
+                request_key=tool_ctx.request_key,
             )
             if esc.get("executed") and esc.get("ticket_id"):
                 ticket_id = str(esc["ticket_id"])

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.cookiejar
 import copy
+import base64
 import json
 import tempfile
 import threading
@@ -97,6 +98,22 @@ class TestWebChat(unittest.TestCase):
         self.assertEqual([m["role"] for m in second_request["messages"]], ["system", "user", "assistant", "user"])
         self.assertEqual(second_request["messages"][-1]["content"], "第二条消息")
         self.assertEqual(len(self.api("/api/session")[1]["messages"]), 4)
+
+    def test_merchant_csv_import_role_preview_and_publish(self) -> None:
+        csv_text = ("product_id,name,category,price,stock,supports_7day_no_reason,"
+                    "activation_voids_return,warranty_days,specs\n"
+                    "SHOP-1,商家耳机,音频,299,5,1,1,365,蓝牙耳机\n")
+        data_url = "data:text/csv;base64," + base64.b64encode(csv_text.encode()).decode()
+        body = {"data_url": data_url, "preview": True}
+        self.assertEqual(self.api("/api/merchant/import/catalog", body, browser=self.browser)[0], 403)
+        status, preview = self.api("/api/merchant/import/catalog", body)
+        self.assertEqual(status, 200)
+        self.assertEqual(preview["count"], 1)
+        self.assertFalse(any(p["product_id"] == "SHOP-1" for p in db.filter_products_sql(db_path=self.db_path)))
+        status, published = self.api("/api/merchant/import/catalog", {"data_url": data_url})
+        self.assertEqual(status, 200)
+        self.assertEqual(published["count"], 1)
+        self.assertTrue(any(p["product_id"] == "SHOP-1" for p in db.filter_products_sql(db_path=self.db_path)))
 
     def test_request_id_replays_and_rejects_changed_payload(self) -> None:
         self.completions.responses.append(answer("已收到"))

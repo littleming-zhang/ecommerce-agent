@@ -438,7 +438,7 @@
           "expect": {
             "reply_contains_any": ["299", "通过", "批准", "办结"],
             "db_checks": {
-              "order_status": {"ORD-1003": "已退款"},
+              "order_status": {"ORD-1003": "部分退款"},
               "approvals_status_count": {"APPROVED": 1, "PENDING": 0}
             }
           }

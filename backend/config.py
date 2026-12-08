@@ -23,6 +23,9 @@ class MerchantPolicyConfig:
     auto_price_protection_limit: float = 0.0  # 默认 ¥0：7 天价保退差必须人工审批
     auto_coupon_limit: float = 0.0            # 默认 ¥0：发安抚券必须先由商家开启额度
     high_risk_always_manual: bool = True      # 高风险账号无视额度始终强制人工审批
+    return_window_days: int = 7
+    promo_threshold: float = 500.0
+    promo_discount: float = 100.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -32,9 +35,12 @@ _FLOAT_FIELDS = {
     "auto_refund_limit",
     "auto_price_protection_limit",
     "auto_coupon_limit",
+    "promo_threshold",
+    "promo_discount",
 }
+_INT_FIELDS = {"return_window_days"}
 _BOOL_FIELDS = {"high_risk_always_manual"}
-_ALLOWED_FIELDS = _FLOAT_FIELDS | _BOOL_FIELDS
+_ALLOWED_FIELDS = _FLOAT_FIELDS | _INT_FIELDS | _BOOL_FIELDS
 
 
 def _ensure_settings_table(db_path: Path) -> None:
@@ -64,6 +70,8 @@ def get_policy_config(db_path: Path = db.DEFAULT_DB_PATH,
         key, raw_val = row["key"], row["value"]
         if key in _FLOAT_FIELDS:
             defaults[key] = float(raw_val)
+        elif key in _INT_FIELDS:
+            defaults[key] = int(raw_val)
         elif key in _BOOL_FIELDS:
             defaults[key] = raw_val.strip().lower() in ("1", "true", "yes")
 
@@ -79,6 +87,11 @@ def update_policy_config(
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     normalized: list[tuple[str, str, str]] = []
+    current = get_policy_config(db_path)
+    proposed_threshold = float(updates.get("promo_threshold", current.promo_threshold))
+    proposed_discount = float(updates.get("promo_discount", current.promo_discount))
+    if not math.isfinite(proposed_threshold) or not math.isfinite(proposed_discount) or proposed_threshold <= 0 or not 0 <= proposed_discount < proposed_threshold:
+        raise ValueError("满减金额必须低于正数满减门槛")
     for key, val in updates.items():
         if key not in _ALLOWED_FIELDS:
             raise ValueError(f"不支持的策略配置项：{key}")
@@ -86,9 +99,17 @@ def update_policy_config(
             num = float(val)
             if not math.isfinite(num) or num < 0:
                 raise ValueError(f"策略额度 {key} 不能为负数：{num}")
+            if key == "promo_threshold" and num <= 0:
+                raise ValueError("满减门槛必须大于零")
             normalized.append((key, f"{num:.2f}", now))
+        elif key in _INT_FIELDS:
+            if isinstance(val, bool) or int(val) != float(val) or not 1 <= int(val) <= 365:
+                raise ValueError("退货天数须为 1 至 365 的整数")
+            normalized.append((key, str(int(val)), now))
         elif key in _BOOL_FIELDS:
-            normalized.append((key, "true" if bool(val) else "false", now))
+            if not isinstance(val, bool):
+                raise ValueError(f"{key} 须为布尔值")
+            normalized.append((key, "true" if val else "false", now))
 
     with db.get_connection(db_path) as conn:
         conn.executemany(

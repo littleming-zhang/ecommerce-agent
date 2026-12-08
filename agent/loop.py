@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import threading
 import time
+from dataclasses import replace
 from functools import partial
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -342,7 +343,8 @@ def _run_loop(runtime: RunRuntime, client: Any, context: ConversationContext,
                                    "highlights_count": len(highlights), "error": str(exc)})
             return result
         if graceful_degradation and (not streaming or not emitted_any_text):
-            reply, ticket_id = build_offline_fallback_reply(user_input, tool_ctx)
+            reply, ticket_id = build_offline_fallback_reply(
+                user_input, replace(tool_ctx, request_key=f"{runtime.run['run_id']}:fallback"))
             context.add_assistant_message(SimpleNamespace(content=reply, tool_calls=[]))
             result = finish(reply, degraded=True)
             emit("turn.degraded", {"mode": "l3_offline_fallback", "step": step,

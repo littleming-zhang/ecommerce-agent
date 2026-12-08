@@ -20,7 +20,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from agent import memory
+from agent import handoff, memory
 from agent.context import (
     DEFAULT_PROFILE_CRON_INTERVAL_SECONDS,
     ContextConfig,
@@ -91,6 +91,17 @@ class TestContextEngineering(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmpdir.cleanup()
+
+    def test_elevated_sentiment_changes_only_slot_four_guidance(self) -> None:
+        context = ConversationContext(system_prompt=build_system_prompt("U001"))
+        context.add_user_message("这体验也太差了")
+        handoff.record_buyer_sentiment("U001", "这体验也太差了", db_path=self.db_path)
+        messages = ContextManager().prepare_messages(context, "U001", "s-sentiment", db_path=self.db_path)
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertEqual(messages[-2]["role"], "system")
+        self.assertIn("本轮服务语气提示", messages[-2]["content"])
+        self.assertIn("不得因情绪跳过资格", messages[-2]["content"])
+        self.assertEqual(messages[-1]["content"], "这体验也太差了")
 
     def test_two_layer_tool_output_truncation(self) -> None:
         """验证第 1 层业务 limit 与第 2 层统一字符上限硬截断。"""

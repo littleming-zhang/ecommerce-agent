@@ -23,6 +23,7 @@ ecommerce-agent/
 ├── web/                # 买家对话 + 商家风控审批双视角 WebUI 与本地 HTTP 接口
 ├── application/        # HTTP 与 Worker 复用的客服应用服务（chat.py）
 ├── execution/          # Redis/RQ 调度：store/service/jobs/events/locks/worker/config
+├── integrations/       # Commerce/Policy/Finance Port、SQLite 默认实现与 MCP Tool Adapter/参考服务
 ├── agent/              # 纯粹的 Agent 核心包（不含测试/评测与界面代码）
 │   ├── loop.py         # 模型/工具流转、检查点边界与 try/except 降级编排
 │   ├── preflight.py    # 单轮入口隐私检查与 L1 只读预取
@@ -53,6 +54,7 @@ ecommerce-agent/
 │   ├── retriever.py    # 商品双路 Hybrid RAG（SQL硬过滤 + BM25 + DashScope text-embedding-v3 + RRF）
 │   ├── kb_retriever.py # PDF 知识库逐页 BM25 + 向量 RRF 融合、复杂问题补证据与来源引用
 │   ├── config.py       # 商家动态策略配置（Fail-Closed 默认全 ¥0 自动额度）
+│   ├── merchant_data.py # 商家 CSV 商品与公开 PDF 资料预览、校验和发布
 │   ├── finance.py      # 资金申请、整数分流水、原子退款/发券、审批与回执事务
 │   ├── policy.py       # 确定性业务规则引擎（满减拆单/7天无理由/3C激活/定制/价保/质保/改址）
 │   └── actions.py      # L2/L3 受控写操作与数据库级幂等落库（改址/退款/安抚券/转人工）

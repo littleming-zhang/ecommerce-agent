@@ -9,7 +9,6 @@ from typing import Any, Callable
 
 from agent.prompts import ConversationContext
 from agent.tools import ToolContext, execute_tool
-from backend import db
 
 ToolEventCallback = Callable[[int, str, str, str], None]
 
@@ -34,7 +33,7 @@ def get_privacy_refusal(user_input: str, tool_ctx: ToolContext) -> str | None:
     match = _ORDER_ID_RE.search(user_input)
     if match:
         try:
-            owned = db.get_order_detail(match.group(0), user_id=tool_ctx.user_id, db_path=tool_ctx.db_path)
+            owned = tool_ctx.adapter.commerce.get_order(match.group(0), tool_ctx.user_id)
         except Exception:
             owned = None
         if owned is None:

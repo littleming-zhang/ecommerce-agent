@@ -518,6 +518,11 @@ def filter_products_sql(
     """结构化硬过滤（价格、库存 100% 精确，供 Hybrid RAG 第一阶段调用）。"""
     query = "SELECT * FROM products WHERE 1=1"
     params: list[Any] = []
+    with get_connection(db_path) as conn:
+        if "source" in _table_columns(conn, "products"):
+            setting = conn.execute("SELECT value FROM store_settings WHERE key='catalog_source'").fetchone()
+            if setting and setting["value"] == "merchant":
+                query += " AND source='merchant'"
     if max_price is not None:
         query += " AND price <= ?"
         params.append(max_price)

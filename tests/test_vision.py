@@ -175,6 +175,8 @@ class VisionUnitTests(unittest.TestCase):
 
 class VisionWebIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
+        self.offline_embeddings = patch.dict(os.environ, {"EMBEDDING_API_KEY": ""})
+        self.offline_embeddings.start()
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "web_vision.db"
         self.chat_client = _FakeChatClient()
@@ -198,6 +200,7 @@ class VisionWebIntegrationTests(unittest.TestCase):
         self.server.server_close()
         self.service.close()
         self._tmp.cleanup()
+        self.offline_embeddings.stop()
 
     def _post(self, path: str, body: dict, cookie: str = "") -> tuple[int, dict, str]:
         headers = {"Content-Type": "application/json"}
@@ -235,6 +238,7 @@ class VisionWebIntegrationTests(unittest.TestCase):
             {
                 "data_url": _to_data_url(VALID_PNG_BYTES, "image/png"),
                 "note": "快递破损了帮我看下",
+                "request_id": "evidence-replay-1",
             },
         )
         self.assertEqual(status, 200)
@@ -243,8 +247,20 @@ class VisionWebIntegrationTests(unittest.TestCase):
         self.assertEqual(res["user_message"]["card"]["type"], "evidence_image")
         self.assertEqual(len(self.chat_client.seen_messages), 1)
         sent_to_llm = json.dumps(self.chat_client.seen_messages[0], ensure_ascii=False)
-        self.assertIn("顺丰外箱右下角明显破损受潮", sent_to_llm)
+        self.assertNotIn("顺丰外箱右下角明显破损受潮", sent_to_llm)
         self.assertNotIn("data:image/png;base64", sent_to_llm)
+        _, replay, _ = self._post("/api/upload/evidence", {
+            "data_url": _to_data_url(VALID_PNG_BYTES, "image/png"),
+            "note": "快递破损了帮我看下", "request_id": "evidence-replay-1",
+        }, cookie=cookie)
+        self.assertEqual(replay["user_message"]["id"], res["user_message"]["id"])
+        self.assertEqual(replay["assistant_message"]["id"], res["assistant_message"]["id"])
+        self.assertEqual(len(self.chat_client.seen_messages), 1)
+        with db.get_connection(self.db_path) as conn:
+            run = conn.execute("SELECT stage FROM agent_runs WHERE run_id=?", ("evidence:U001:evidence-replay-1",)).fetchone()
+            self.assertIsNotNone(run)
+            self.assertEqual(run["stage"], "COMPLETED")
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM evidence_uploads WHERE user_id='U001'").fetchone()[0], 1)
 
         # 验证 /api/uploads/<filename> 静态返回精确字节
         img_url = res["evidence"]["image_url"]

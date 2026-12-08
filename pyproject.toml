@@ -12,3 +12,4 @@ dependencies = [
 
 [project.optional-dependencies]
 kb = ["reportlab>=4,<5", "pypdf>=5,<8"]
+mcp = ["mcp>=1.25,<2"]

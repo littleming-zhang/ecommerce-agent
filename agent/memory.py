@@ -270,10 +270,21 @@ def publish_run(run_id: str, user_id: str, session_id: str,
             raise ValueError("当前执行尚未完成或不属于该会话")
         payload = json.loads(row["payload_json"])
         reply, card = sanitize_text(payload["final_reply"])[0], public_card(payload.get("card"))
+        user_content = row["user_input"]
+        user_card = None
+        evidence_table = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='evidence_uploads'").fetchone()
+        if evidence_table and "run_id" in {c["name"] for c in conn.execute("PRAGMA table_info(evidence_uploads)")}:
+            evidence = conn.execute("SELECT * FROM evidence_uploads WHERE run_id=? AND user_id=?", (run_id, user_id)).fetchone()
+            if evidence:
+                analysis = json.loads(evidence["analysis_json"] or "{}")
+                user_content = evidence["note"] or "[上传图片凭证]"
+                user_card = {"type": "evidence_image", "evidence_id": evidence["evidence_id"],
+                             "image_url": f"/api/uploads/{evidence['filename']}", "order_id": evidence["order_id"],
+                             "analysis": analysis, "vision_mode": evidence["vision_mode"]}
         # 已发布的旧请求只回放消息，不覆盖后续轮次的会话上下文。
         if not row["delivered"]:
             save_session(session_id, user_id, context, db_path=db_path, connection=conn)
-        u_msg = append_chat_message(user_id, "user", row["user_input"], db_path=db_path,
+        u_msg = append_chat_message(user_id, "user", user_content, card=user_card, db_path=db_path,
                                    source_key=f"run:{run_id}:user", connection=conn)
         a_msg = append_chat_message(user_id, "assistant", reply, card=card, db_path=db_path,
                                    source_key=f"run:{run_id}:assistant", connection=conn)

@@ -26,7 +26,8 @@ from agent.loop import TurnCancelledError, run_agent_turn, run_agent_turn_stream
 from agent.prompts import ConversationContext, build_system_prompt
 from agent.telemetry import TrajectoryRecorder, read_trajectories
 from agent.tools import ToolContext
-from backend import actions, config, db
+from integrations.ports import get_adapter
+from backend import actions, config, db, merchant_data
 
 DEMO_USER_IDS = ('U001', 'U002', 'U003', 'U004')
 MAX_MESSAGE_LENGTH = 4000
@@ -329,6 +330,7 @@ class ChatService:
                 "has_more": page["has_more"],
                 "next_before_id": page["next_before_id"],
                 "handoff": handoff.get_handoff_state(user_id, db_path=self.db_path),
+                "orders": db.list_user_orders(user_id, db_path=self.db_path),
             }
 
     @buyer_response
@@ -501,12 +503,12 @@ class ChatService:
         """买家点击聊天气泡内下单确认卡片的【确认下单】或【取消】。"""
         with self.track_request():
             with self._user_lock(user_id):
-                res = actions.confirm_order_draft(
+                res = get_adapter(self.db_path).commerce.confirm_draft(
                     draft_id=draft_id,
                     user_id=user_id,
                     approve=approve,
                     shipping_address=shipping_address,
-                    db_path=self.db_path,
+                    request_key=f"confirm:{user_id}:{draft_id.strip().upper()}",
                 )
                 if not res.get("ok"):
                     raise ValueError(str(res.get("message", "订单确认失败")))
@@ -552,6 +554,7 @@ class ChatService:
         if len(note) > 500:
             raise ValueError("图片附言不能超过 500 个字符")
         order_id = str(payload.get("order_id", "")).strip()
+        run_id = self._request_run_id(user_id, payload.get("request_id")).replace("web:", "evidence:", 1)
 
         with self.track_request():
             with self._user_lock(user_id):
@@ -565,8 +568,9 @@ class ChatService:
                     vision_client=self.vision_client,
                     vision_model=self.vision_model,
                     hooks=self.hooks,
+                    run_id=run_id,
                 )
-                if note:
+                if note and not record.get("replayed"):
                     handoff.record_buyer_sentiment(
                         user_id, note, db_path=self.db_path, hooks=self.hooks
                     )
@@ -584,14 +588,16 @@ class ChatService:
                 if h_state["mode"] == "HUMAN_ASSIGNED":
                     # 人工专员接管中：AI 保持静默（0 LLM），仅记录图片与精简事实供坐席查验
                     ctx = self._get_or_load_context(user_id)
-                    ctx.add_user_message(context_text)
-                    self._save_user_context(user_id, ctx)
+                    if not record.get("replayed"):
+                        ctx.add_user_message(context_text)
+                        self._save_user_context(user_id, ctx)
                     u_msg = memory.append_chat_message(
                         user_id=user_id,
                         role="user",
                         content=note or "[上传图片凭证]",
                         card=evidence_card,
                         db_path=self.db_path,
+                        source_key=f"evidence:{record['evidence_id']}:user",
                     )
                     return {
                         "evidence": record,
@@ -609,6 +615,11 @@ class ChatService:
                     session_id=_canonical_session_id(user_id),
                     db_path=self.db_path,
                 )
+                try:
+                    self.checkpoints.load(run_id, user_id, _canonical_session_id(user_id))
+                    resume_evidence_run = True
+                except CheckpointError:
+                    resume_evidence_run = False
                 reply = run_agent_turn(
                     client=self.client,
                     model=self.model,
@@ -618,21 +629,14 @@ class ChatService:
                     hooks=self.hooks,
                     context_manager=self.context_manager,
                     graceful_degradation=self.enable_graceful_degradation,
+                    run_id=run_id,
+                    resume=resume_evidence_run,
+                    checkpoint_store=self.checkpoints,
                 )
-                self._save_user_context(user_id, next_context)
-                u_msg = memory.append_chat_message(
-                    user_id=user_id,
-                    role="user",
-                    content=note or "[上传图片凭证]",
-                    card=evidence_card,
-                    db_path=self.db_path,
-                )
-                a_msg = memory.append_chat_message(
-                    user_id=user_id,
-                    role="assistant",
-                    content=reply,
-                    db_path=self.db_path,
-                )
+                published = memory.publish_run(run_id, user_id, _canonical_session_id(user_id), next_context, self.db_path)
+                if published["published"]:
+                    self._contexts[user_id] = next_context
+                u_msg, a_msg = published["user_message"], published["assistant_message"]
                 return {
                     "evidence": record,
                     "user_message": u_msg,
@@ -647,7 +651,7 @@ class ChatService:
     def merchant_state(self, user_id: str = "U001") -> dict[str, Any]:
         """返回商家后台实时视图：动态策略配置、审批队列、工单、轨迹成本与当前买家记忆画像。"""
         cfg = config.get_policy_config(db_path=self.db_path).to_dict()
-        approvals_list = approval.list_approvals(db_path=self.db_path)
+        approvals_list = get_adapter(self.db_path).finance.list_approvals()
 
         with db.get_connection(self.db_path) as conn:
             tickets = [
@@ -927,12 +931,14 @@ class ChatService:
 
     def update_merchant_config(self, payload: dict[str, Any]) -> dict[str, Any]:
         updates: dict[str, Any] = {}
-        for key in ("auto_refund_limit", "auto_price_protection_limit", "auto_coupon_limit"):
+        for key in ("auto_refund_limit", "auto_price_protection_limit", "auto_coupon_limit", "promo_threshold", "promo_discount"):
             if key in payload:
                 try:
                     updates[key] = float(payload[key])
                 except (TypeError, ValueError) as exc:
                     raise ValueError(f"策略额度 {key} 必须是有效数字") from exc
+        if "return_window_days" in payload:
+            updates["return_window_days"] = payload["return_window_days"]
         if "high_risk_always_manual" in payload:
             updates["high_risk_always_manual"] = bool(payload["high_risk_always_manual"])
         if not updates:
@@ -940,18 +946,34 @@ class ChatService:
         updated = config.update_policy_config(db_path=self.db_path, **updates)
         return {"config": updated.to_dict(), "merchant": self.merchant_state()}
 
+    def import_catalog_csv(self, payload: dict[str, Any]) -> dict[str, Any]:
+        result = merchant_data.import_products(str(payload.get("data_url") or ""), self.db_path,
+                                               preview=payload.get("preview") is True)
+        return result
+
+    def import_policy_pdf(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return merchant_data.import_pdf(str(payload.get("data_url") or ""),
+            str(payload.get("title") or ""), str(payload.get("category") or ""), self.db_path,
+            preview=payload.get("preview") is True)
+
     def resolve_merchant_approval(
         self, approval_id: str, approve: bool, decision_note: str = "", internal_note: str = ""
     ) -> dict[str, Any]:
-        result = approval.resolve_approval(
-            approval_id=approval_id,
-            approve=approve,
-            decision_note=decision_note,
-            internal_note=internal_note,
-            db_path=self.db_path,
-        )
+        adapter = get_adapter(self.db_path)
+        result = adapter.finance.resolve_approval(
+            approval_id, approve, decision_note, internal_note)
         if not result.get("ok"):
             raise ValueError(str(result.get("message", "审批处理失败")))
+        if not adapter.replay_missing_safe and result.get("user_id") and result.get("receipt_message"):
+            # 远端资金与本地会话无法共享事务；以审批号作为回执去重来源，断线后可补投。
+            with db.get_connection(self.db_path) as conn:
+                db.ensure_columns(conn, "session_events", {"source_key": "TEXT"})
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_session_event_source ON session_events(source_key) WHERE source_key IS NOT NULL")
+                conn.execute("""INSERT OR IGNORE INTO session_events
+                    (event_id,session_id,user_id,event_type,message,consumed,created_at,source_key)
+                    VALUES (?,?,?,?,?,0,datetime('now'),?)""",
+                    (f"MCP-{approval_id}", _canonical_session_id(result["user_id"]), result["user_id"],
+                     "APPROVAL_RESOLVED", result["receipt_message"], f"mcp:approval:{approval_id}:resolved"))
         return {"resolution": result, "merchant": self.merchant_state()}
 
     def reset_demo(self) -> dict[str, Any]:

@@ -137,7 +137,10 @@
                 </span>
               </button>
               <button type="button" class="tab-btn" data-tab="config" role="tab">
-                放权额度
+                业务规则
+              </button>
+              <button type="button" class="tab-btn" data-tab="onboarding" role="tab">
+                数据接入
               </button>
               <button type="button" class="tab-btn" data-tab="trajectories" role="tab">
                 轨迹日志
@@ -237,6 +240,19 @@
                     数据库硬约束：每笔订单限领 1 张安抚券
                   </small>
                 </div>
+                <div class="field">
+                  <label for="cfg-return-days">无理由退货天数</label>
+                  <input id="cfg-return-days" type="number" min="1" max="365" step="1" value="7" required>
+                </div>
+                <div class="field">
+                  <label for="cfg-promo-threshold">满减门槛（¥）</label>
+                  <input id="cfg-promo-threshold" type="number" min="0.01" step="0.01" value="500" required>
+                </div>
+                <div class="field">
+                  <label for="cfg-promo-discount">满减金额（¥）</label>
+                  <input id="cfg-promo-discount" type="number" min="0" step="0.01" value="100" required>
+                  <small>新订单立即生效；历史订单按原下单金额计算。</small>
+                </div>
                 <label class="checkbox-row">
                   <input id="cfg-high-risk" type="checkbox" checked>
                   <span>
@@ -247,6 +263,39 @@
                   保存策略配置（即时生效）
                 </button>
               </form>
+            </div>
+            <div class="tab-pane" id="pane-onboarding">
+              <div class="scroll-list onboarding-panel">
+                <h3>接入你的店铺数据</h3>
+                <p class="meta-line">先预览，确认后发布。上传的 PDF 只提供公开资料引用；退款资格和金额由右侧业务规则与订单工具计算。</p>
+                <div class="field">
+                  <label for="catalog-file">商品表 CSV（UTF-8，最多 500 行）</label>
+                  <input id="catalog-file" type="file" accept=".csv,text/csv">
+                  <a href="/api/merchant/catalog-template" download="products-template.csv">下载商品表模板</a>
+                </div>
+                <div class="btn-row">
+                  <button type="button" id="catalog-preview" class="mini-action-btn">预览商品</button>
+                  <button type="button" id="catalog-publish" class="approve-btn" disabled>确认发布</button>
+                </div>
+                <pre id="catalog-result" class="import-result" role="status" aria-live="polite"></pre>
+                <div class="field">
+                  <label for="pdf-title">资料标题</label>
+                  <input id="pdf-title" type="text" maxlength="100" placeholder="例如：耳机售后说明" required>
+                </div>
+                <div class="field">
+                  <label for="pdf-category">资料类型</label>
+                  <select id="pdf-category"><option value="sop">售后政策</option><option value="manual">产品说明书</option></select>
+                </div>
+                <div class="field">
+                  <label for="pdf-file">公开 PDF（可复制文字，最多 8 MB）</label>
+                  <input id="pdf-file" type="file" accept=".pdf,application/pdf">
+                </div>
+                <div class="btn-row">
+                  <button type="button" id="pdf-preview" class="mini-action-btn">预览资料</button>
+                  <button type="button" id="pdf-publish" class="approve-btn" disabled>确认发布</button>
+                </div>
+                <pre id="pdf-result" class="import-result" role="status" aria-live="polite"></pre>
+              </div>
             </div>
             <!-- Tab 3: Trajectory 轨迹与成本 -->
             <div class="tab-pane" id="pane-trajectories">

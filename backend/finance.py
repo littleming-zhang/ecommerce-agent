@@ -65,6 +65,9 @@ def ensure_schema(db_path: Path) -> None:
             );
         """)
         db.ensure_note_columns(conn)
+        db.ensure_columns(conn, "orders", {"refunded_quantity": "INTEGER NOT NULL DEFAULT 0"})
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='evidence_uploads'").fetchone():
+            db.ensure_columns(conn, "evidence_uploads", {"order_verified": "INTEGER NOT NULL DEFAULT 0"})
         # 保留原表与已有数据；新增字段均有安全默认值。
         for table, column, ddl in (
             ("approvals", "request_key", "TEXT"),
@@ -80,8 +83,15 @@ def normalized_args(tool: str, args: dict[str, Any]) -> dict[str, Any]:
     oid = str(args.get("order_id", "")).strip().upper()
     if tool == "execute_refund":
         qty = args.get("return_quantity")
-        return {"order_id": oid, "refund_type": str(args.get("refund_type", "")).strip(),
-                "return_quantity": int(qty) if qty is not None else None}
+        result = {"order_id": oid, "refund_type": str(args.get("refund_type", "")).strip(),
+                  "return_quantity": int(qty) if qty is not None else None}
+        reason = str(args.get("reason_type") or "no_reason").strip()
+        if reason != "no_reason":
+            result["reason_type"] = reason
+        evidence_id = str(args.get("evidence_id") or "").strip().upper()
+        if evidence_id:
+            result["evidence_id"] = evidence_id
+        return result
     return {"order_id": oid, "amount": cents(args.get("amount", 0)) / 100,
             "reason": str(args.get("reason", "")).strip()}
 
@@ -173,7 +183,16 @@ def _quote(conn: sqlite3.Connection, user: str, tool: str, args: dict[str, Any],
     if kind not in ("return_refund", "price_protection"):
         return 0, _deny("UNSUPPORTED_REFUND_TYPE", "不支持的退款类型。"), {}
     if kind == "return_refund":
-        check = policy.evaluate_return_eligibility(oid, user, return_quantity=args["return_quantity"], db_path=path, connection=conn)
+        reason = args.get("reason_type", "no_reason")
+        if reason not in ("no_reason", "quality_issue", "damaged_in_transit"):
+            return 0, _deny("INVALID_REFUND_REASON", "不支持该售后原因。"), {}
+        if reason != "no_reason":
+            evidence_id = args.get("evidence_id", "")
+            evidence_table = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='evidence_uploads'").fetchone()
+            evidence = conn.execute("SELECT * FROM evidence_uploads WHERE evidence_id=? AND user_id=? AND order_id=?", (evidence_id, user, oid)).fetchone() if evidence_table else None
+            if not evidence or not bool(evidence["order_verified"]):
+                return 0, _deny("VERIFIED_EVIDENCE_REQUIRED", "请先选择当前订单上传图片凭证，待专员核验后办理。"), {}
+        check = policy.evaluate_return_eligibility(oid, user, reason_type=reason, return_quantity=args["return_quantity"], db_path=path, connection=conn)
         field, amount_field = "auto_refund_limit", "refund_amount"
     else:
         existing = conn.execute("SELECT ticket_id FROM tickets WHERE order_id=? AND user_id=? AND ticket_type='价保退款' AND status='已完结'", (oid, user)).fetchone()
@@ -197,19 +216,31 @@ def _apply(conn: sqlite3.Connection, user: str, key: str, tool: str,
     oid, yuan = args["order_id"], amount / 100
     receipt, now = _id("CPN" if tool == "issue_apology_coupon" else "REF"), _now()
     kind = "apology_coupon" if tool == "issue_apology_coupon" else args["refund_type"]
+    if kind == "return_refund":
+        # 旧账本保留每单每 action_kind 唯一约束；用累计退货件数区分合法的后续部分退。
+        returned_after = int(quote["order"].get("refunded_quantity") or 0) + int(quote["check"]["return_quantity"])
+        ledger_kind = f"return_refund:{returned_after}"
+    else:
+        ledger_kind = kind
     # 申请级和业务级唯一约束都在资金变更的同一事务内。
     conn.execute("INSERT INTO financial_ledger VALUES (?,?,?,?,?,?,?,?)",
-                 (_id("LED"), user, key, oid, kind, amount, receipt, now))
+                 (_id("LED"), user, key, oid, ledger_kind, amount, receipt, now))
     if tool == "issue_apology_coupon":
         conn.execute("INSERT INTO coupons (coupon_id,order_id,user_id,coupon_type,amount,reason,created_at) VALUES (?,?,?,'安抚券',?,?,?)",
                      (receipt, oid, user, yuan, args["reason"], now))
         return {"executed": True, "decision_code": "COUPON_ISSUED", "coupon_id": receipt,
                 "order_id": oid, "amount": yuan, "message": f"已为您的账号发放 ¥{yuan:.2f} 店铺安抚券（券号 {receipt}，关联订单 {oid}）。"}
     if kind == "return_refund":
-        changed = conn.execute("""UPDATE orders SET status='已退款'
-            WHERE order_id=? AND user_id=? AND status NOT IN ('已退款','退款中')""", (oid, user)).rowcount
+        total_qty = int(quote["order"]["quantity"])
+        new_status = "已退款" if returned_after == total_qty else "部分退款"
+        changed = conn.execute("""UPDATE orders SET status=?, refunded_quantity=?
+            WHERE order_id=? AND user_id=? AND refunded_quantity=? AND status NOT IN ('已退款','退款中')""",
+            (new_status, returned_after, oid, user, returned_after - int(quote["check"]["return_quantity"]))).rowcount
         if changed != 1:
             raise RuntimeError("订单状态在退款事务中发生冲突")
+        if quote["order"]["status"] == "待发货" and new_status == "已退款":
+            conn.execute("UPDATE products SET stock=stock+? WHERE product_id=?", (total_qty, quote["order"]["product_id"]))
+            conn.execute("UPDATE logistics SET status='已取消', latest_event='订单发货前取消，库存已回补', last_update=? WHERE order_id=?", (now, oid))
     ticket_type = "退货退款" if kind == "return_refund" else "价保退款"
     check = quote["check"]
     conn.execute("""INSERT INTO tickets

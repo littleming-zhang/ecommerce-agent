@@ -166,7 +166,7 @@ class TestGuardrailAndNonBlockingApproval(unittest.TestCase):
         self.assertTrue(resolved["ok"])
         self.assertEqual(resolved["status"], "APPROVED")
         self.assertEqual(resolved["execution_result"]["refunded_amount"], 299.0)
-        self.assertEqual(db.get_order_detail("ORD-1003", "U001", self.db_path)["status"], "已退款")
+        self.assertEqual(db.get_order_detail("ORD-1003", "U001", self.db_path)["status"], "部分退款")
 
         # 幂等防重：同一审批单不可二次审批
         dup_resolve = approval.resolve_approval(apr["approval_id"], approve=True, db_path=self.db_path)

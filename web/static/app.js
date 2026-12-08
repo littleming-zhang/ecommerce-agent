@@ -10,6 +10,7 @@ const input = document.querySelector('#message-input');
 const sendButton = document.querySelector('#send-button');
 const uploadEvidenceBtn = document.querySelector('#upload-evidence-btn');
 const evidenceFileInput = document.querySelector('#evidence-file-input');
+const evidenceOrderSelect = document.querySelector('#evidence-order-select');
 const errorEl = document.querySelector('#error-message');
 const chatAgentAvatar = document.querySelector('#chat-agent-avatar');
 const chatAgentTitle = document.querySelector('#chat-agent-title');
@@ -27,6 +28,7 @@ let activeTurn = null;        // { controller, fragments, streamRow, streamedTex
 let queuedFollowUps = [];     // 时机 2b：AI 已吐出大段干货时，用户补发消息顺接排队不删屏
 let currentHandoffMode = 'BOT_ACTIVE';
 let currentHandoffUserId = 'U001';
+let pendingEvidence = null;
 const PREEMPT_CHAR_LIMIT = 15; // 时机 1/2a：未吐字或刚吐 <=15 字客套开头时允许静默抢占合并
 function pendingChatKey() { return `ecommerce.pendingChat.${currentUser.user_id}`; }
 function chatRequestId(message) {
@@ -468,6 +470,10 @@ function setAccount(state) {
   topAvatar.textContent = state.user.name.charAt(0);
   topUser.textContent = `${state.user.name} (${state.user.id})`;
   currentHandoffUserId = state.user.id;
+  evidenceOrderSelect.replaceChildren(new Option('普通咨询图片（不关联退款）', ''));
+  for (const order of state.orders || []) {
+    evidenceOrderSelect.add(new Option(`${order.order_id} · ${order.product_name}`, order.order_id));
+  }
   updateHandoffHeader(state.handoff);
   renderFullHistory(state.messages, state.has_more, state.next_before_id);
   void settlePendingChat();
@@ -713,6 +719,11 @@ if (uploadEvidenceBtn && evidenceFileInput) {
       return;
     }
     const note = input.value.trim();
+    const orderId = evidenceOrderSelect.value;
+    const fingerprint = `${file.name}:${file.size}:${file.lastModified}:${note}:${orderId}`;
+    if (!pendingEvidence || pendingEvidence.fingerprint !== fingerprint) {
+      pendingEvidence = { fingerprint, requestId: crypto.randomUUID() };
+    }
     showError('');
     welcomeEl.hidden = true;
     setBusy(true);
@@ -733,8 +744,9 @@ if (uploadEvidenceBtn && evidenceFileInput) {
       });
       const res = await request('/api/upload/evidence', {
         method: 'POST',
-        body: JSON.stringify({ data_url: dataUrl, note }),
+        body: JSON.stringify({ data_url: dataUrl, note, order_id: orderId, request_id: pendingEvidence.requestId }),
       });
+      pendingEvidence = null;
       input.value = '';
       input.style.height = 'auto';
       loadingRow.remove();

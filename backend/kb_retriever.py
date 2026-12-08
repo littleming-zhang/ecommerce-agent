@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from backend import db
 from backend.retriever import compute_bm25_scores, cosine_similarity, create_default_embedder
 from knowledge_base.build_embeddings import clean_page_text
 
@@ -138,6 +139,7 @@ def search_knowledge_base(
     use_dense: bool = False,
     query_vector: list[float] | None = None,
     audience: str = "public",
+    db_path: Path = db.DEFAULT_DB_PATH,
 ) -> dict[str, Any]:
     query = query.strip()[:300]
     if not query:
@@ -153,12 +155,21 @@ def search_knowledge_base(
     if product_id and mentioned and (product_id not in mentioned or len(mentioned) > 1):
         product_id = next(iter(mentioned)) if len(mentioned) == 1 else None
     chunks = _load_chunks(str(index_path.resolve()), index_path.stat().st_mtime_ns)
+    custom_chunks: list[dict[str, Any]] = []
+    if audience == "public" and index_path.resolve() == INDEX_PATH.resolve():
+        with db.get_connection(db_path) as conn:
+            if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='merchant_documents'").fetchone():
+                rows = conn.execute("SELECT * FROM merchant_documents WHERE active=1 ORDER BY doc_id,page").fetchall()
+                custom_chunks = [{"section_id": f"{r['doc_id']}-{r['page']}", "doc_id": r["doc_id"],
+                    "audience": "public", "title": r["title"], "heading": "商家公开资料", "category": r["category"],
+                    "product_ids": [], "page": r["page"], "text": r["text"], "path": f"merchant:{r['doc_id']}"} for r in rows]
     if audience not in ("public", "internal"):
         return {"found": False, "results": [], "message": "资料访问范围无效"}
-    visible = list(chunks)
+    visible = custom_chunks if custom_chunks else list(chunks)
     if audience == "public":
-        visible += [{**c, "text": c["public_text"], "audience": "public", "published_excerpt": True}
-                    for c in chunks if c.get("audience") == "internal" and c.get("public_text")]
+        if not custom_chunks:
+            visible += [{**c, "text": c["public_text"], "audience": "public", "published_excerpt": True}
+                        for c in chunks if c.get("audience") == "internal" and c.get("public_text")]
     candidates = [c for c in visible if c.get("audience", "internal") == audience
                   and (not category or c["category"] == category)
                   and (not product_id or product_id in c["product_ids"])]
@@ -173,7 +184,7 @@ def search_knowledge_base(
     ranked = _rank(lexical)
     mode = "pdf_bm25"
 
-    if use_dense and EMBEDDINGS_PATH.is_file() and index_path.resolve() == INDEX_PATH.resolve():
+    if use_dense and not custom_chunks and EMBEDDINGS_PATH.is_file() and index_path.resolve() == INDEX_PATH.resolve():
         try:
             emb = _load_embeddings(str(EMBEDDINGS_PATH), EMBEDDINGS_PATH.stat().st_mtime_ns)
             if emb["source_sha256"] != hashlib.sha256(index_path.read_bytes()).hexdigest():

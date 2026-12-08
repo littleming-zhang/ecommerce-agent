@@ -20,7 +20,8 @@ from __future__ import annotations
 import sqlite3
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,13 @@ def _new_id(prefix: str) -> str:
 
 
 IDEMPOTENT_TOOLS = {"modify_shipping_address", "prepare_order_draft", "escalate_to_human"}
+DRAFT_TTL = timedelta(minutes=15)
+
+
+def _order_quote(unit_price: float, quantity: int, cfg: config.MerchantPolicyConfig) -> tuple[float, float, float]:
+    original = Decimal(str(unit_price)) * quantity
+    discount = Decimal(str(cfg.promo_discount)) if original >= Decimal(str(cfg.promo_threshold)) else Decimal("0")
+    return float(original), float(discount), float(original - discount)
 
 
 def _ensure_action_requests(db_path: Path) -> None:
@@ -186,11 +194,13 @@ def execute_refund(
     order_id: str, user_id: str, refund_type: str,
     return_quantity: int | None = None, approved_by_human: bool = False,
     db_path: Path = db.DEFAULT_DB_PATH, request_key: str | None = None,
+    reason_type: str = "no_reason", evidence_id: str = "",
 ) -> dict[str, Any]:
     """兼容业务入口；资金事务和幂等结果统一由 finance 管理。"""
     from backend import finance
     return finance.submit(user_id, "execute_refund",
-        {"order_id": order_id, "refund_type": refund_type, "return_quantity": return_quantity},
+        {"order_id": order_id, "refund_type": refund_type, "return_quantity": return_quantity,
+         "reason_type": reason_type, "evidence_id": evidence_id},
         request_key=request_key, approved_by_human=approved_by_human, db_path=db_path)
 
 
@@ -357,10 +367,8 @@ def _prepare_order_draft(
         }
 
     unit_price = float(prod["price"])
-    original_amount = round(unit_price * qty, 2)
-    # 复用店铺统一满 500 减 100 促销规则（确定性计算）
-    coupon_discount = 100.0 if original_amount >= policy.PROMO_COUPON_THRESHOLD else 0.0
-    paid_amount = round(original_amount - coupon_discount, 2)
+    cfg = config.get_policy_config(db_path, connection)
+    original_amount, coupon_discount, paid_amount = _order_quote(unit_price, qty, cfg)
     address = shipping_address.strip() or _get_default_user_address(user_id, db_path, connection)
 
     draft_id = _new_id("DRF")
@@ -453,6 +461,11 @@ def _confirm_order_draft(
         }
 
     now = _now_str()
+    created_at = datetime.strptime(draft["created_at"], "%Y-%m-%d %H:%M:%S")
+    if datetime.now() >= created_at + DRAFT_TTL:
+        with db.get_connection(db_path, connection) as conn:
+            conn.execute("UPDATE order_drafts SET status='EXPIRED',resolved_at=? WHERE draft_id=? AND user_id=? AND status='PENDING_CONFIRM'", (now, did, user_id))
+        return {"ok": False, "decision_code": "DRAFT_EXPIRED", "status": "EXPIRED", "message": "订单草稿已超过 15 分钟，请重新生成并确认最新价格。"}
     if not approve:
         with db.get_connection(db_path, connection) as conn:
             conn.execute(
@@ -492,6 +505,15 @@ def _confirm_order_draft(
     tracking_no = _new_id("SF")
 
     with db.get_connection(db_path, connection) as conn:
+        current = conn.execute("SELECT price FROM products WHERE product_id=?", (draft["product_id"],)).fetchone()
+        if current is None:
+            return {"ok": False, "decision_code": "PRODUCT_NOT_FOUND", "message": "商品已下架，请重新选购。"}
+        cfg = config.get_policy_config(db_path, connection=conn)
+        latest_quote = _order_quote(float(current["price"]), int(draft["quantity"]), cfg)
+        stored_quote = (float(draft["original_amount"]), float(draft["coupon_discount"]), float(draft["paid_amount"]))
+        if latest_quote != stored_quote:
+            conn.execute("UPDATE order_drafts SET status='REQUOTE_REQUIRED',resolved_at=? WHERE draft_id=? AND user_id=?", (now, did, user_id))
+            return {"ok": False, "decision_code": "DRAFT_PRICE_CHANGED", "status": "REQUOTE_REQUIRED", "latest_paid_amount": latest_quote[2], "message": "商品价格或促销规则已变化，请重新生成订单草稿后确认。"}
         # 原子扣减库存，防止并发超卖
         updated_stock = conn.execute(
             """
@@ -508,15 +530,16 @@ def _confirm_order_draft(
                 "message": f"抱歉，商品《{draft['product_name']}》库存不足，下单失败。",
             }
 
+        db.ensure_columns(conn, "orders", {"promo_threshold_at_purchase": "REAL NOT NULL DEFAULT 500"})
         conn.execute(
             """
             INSERT INTO orders (
                 order_id, user_id, product_id, quantity,
                 original_amount, coupon_discount, paid_amount,
                 has_gift, gift_desc, status, shipping_address,
-                is_activated, created_at, delivered_at
+                is_activated, created_at, delivered_at, promo_threshold_at_purchase
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0, '', '待发货', ?, 0, ?, NULL)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, '', '待发货', ?, 0, ?, NULL, ?)
             """,
             (
                 order_id,
@@ -528,6 +551,7 @@ def _confirm_order_draft(
                 float(draft["paid_amount"]),
                 final_addr,
                 now,
+                cfg.promo_threshold,
             ),
         )
         conn.execute(

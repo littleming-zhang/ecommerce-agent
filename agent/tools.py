@@ -14,10 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from agent import approval, memory
+from agent import memory
 from agent.disclosure import public_tool_result
 from agent.guardrail import GuardrailChain, build_default_guardrail_chain
-from backend import actions, db, policy, finance
+from integrations.ports import CommerceAdapter, DEFAULT_DB_PATH, get_adapter
+from integrations.mcp_adapter import MCPOutcomeUnknown
+
+FINANCIAL_TOOLS = {"execute_refund", "issue_apology_coupon"}
+IDEMPOTENT_TOOLS = {"modify_shipping_address", "prepare_order_draft", "escalate_to_human"}
 
 RiskLevel = Literal["L1", "L2", "L3"]
 DEFAULT_ORDERS_LIMIT = 10
@@ -48,20 +52,22 @@ def get_tool_status_label(name: str) -> str:
 class ToolContext:
     user_id: str
     session_id: str = "default"
-    db_path: Path = db.DEFAULT_DB_PATH
+    db_path: Path = DEFAULT_DB_PATH
     request_key: str | None = None  # 服务端持久化步骤引用，不进入模型工具参数。
+    ports: CommerceAdapter | None = None
+
+    @property
+    def adapter(self) -> CommerceAdapter:
+        return self.ports or get_adapter(self.db_path)
 
 
 # ---------- 1. L1 只读查询工具 ----------
 
 def _search_products(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    from backend import retriever
-
-    res = retriever.retrieve_products_hybrid(
+    res = ctx.adapter.commerce.search_products(
         keyword=str(args.get("keyword", "")),
         max_price=args.get("max_price"),
         in_stock_only=bool(args.get("in_stock_only", False)),
-        db_path=ctx.db_path,
     )
     result = {
         "retrieval_mode": res["mode"],
@@ -70,7 +76,7 @@ def _search_products(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     # 推荐可过滤缺货，但“查某商品库存”不能把缺货误答成店铺没有这款商品。
     keyword = str(args.get("keyword", "")).strip().lower()
     if keyword and args.get("in_stock_only"):
-        all_products = db.filter_products_sql(max_price=args.get("max_price"), in_stock_only=False, db_path=ctx.db_path)
+        all_products = ctx.adapter.commerce.filter_products(max_price=args.get("max_price"), in_stock_only=False)
         result["out_of_stock_exact_matches"] = [
             p for p in all_products
             if p["stock"] <= 0 and keyword in (p["name"] + " " + p["specs"]).lower()
@@ -79,15 +85,12 @@ def _search_products(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _search_knowledge_base(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    from backend.kb_retriever import search_knowledge_base
-
-    del ctx  # 静态公开资料不读取买家身份或订单信息。
-    return search_knowledge_base(
+    # 当前店铺的商家公开资料按业务库隔离，买家不能选择内部受众。
+    return ctx.adapter.commerce.search_knowledge_base(
         query=str(args.get("query", "")),
         category=str(args["category"]) if args.get("category") else None,
         product_id=str(args["product_id"]).upper() if args.get("product_id") else None,
         top_k=args.get("top_k", 4),
-        use_dense=True,
     )
 
 
@@ -97,7 +100,7 @@ def _list_my_orders(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         limit = max(1, min(int(raw_limit), 50))
     except (TypeError, ValueError):
         limit = DEFAULT_ORDERS_LIMIT
-    all_orders = db.list_user_orders(ctx.user_id, db_path=ctx.db_path)
+    all_orders = ctx.adapter.commerce.list_orders(ctx.user_id)
     sliced = all_orders[:limit]
     return {
         "orders": sliced,
@@ -109,7 +112,7 @@ def _list_my_orders(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
 
 def _get_order_detail(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     order_id = str(args.get("order_id", "")).strip()
-    order = db.get_order_detail(order_id, user_id=ctx.user_id, db_path=ctx.db_path)
+    order = ctx.adapter.commerce.get_order(order_id, ctx.user_id)
     if not order:
         return {
             "found": False,
@@ -123,39 +126,35 @@ def _get_order_detail(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
 def _check_return_eligibility(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     raw_qty = args.get("return_quantity")
     return_qty = int(raw_qty) if raw_qty is not None else None
-    return policy.evaluate_return_eligibility(
+    return ctx.adapter.policy.return_eligibility(
         order_id=str(args.get("order_id", "")).strip(),
         user_id=ctx.user_id,
         reason_type=str(args.get("reason_type", "no_reason")),
         return_quantity=return_qty,
-        db_path=ctx.db_path,
     )
 
 
 def _check_price_protection(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return policy.evaluate_price_protection(
+    return ctx.adapter.policy.price_protection(
         order_id=str(args.get("order_id", "")).strip(),
         user_id=ctx.user_id,
-        db_path=ctx.db_path,
     )
 
 
 def _check_address_modifiable(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return policy.evaluate_address_modification(
+    return ctx.adapter.policy.address_modification(
         order_id=str(args.get("order_id", "")).strip(),
         user_id=ctx.user_id,
-        db_path=ctx.db_path,
     )
 
 
 # ---------- 3. L2 / L3 受控写操作工具（F-004） ----------
 
 def _modify_shipping_address(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    res = actions.modify_shipping_address(
+    res = ctx.adapter.commerce.modify_address(
         order_id=str(args.get("order_id", "")).strip(),
         user_id=ctx.user_id,
         new_address=str(args.get("new_address", "")),
-        db_path=ctx.db_path,
         request_key=ctx.request_key,
     )
     if res.get("executed"):
@@ -170,53 +169,44 @@ def _modify_shipping_address(ctx: ToolContext, args: dict[str, Any]) -> dict[str
 def _execute_refund(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     raw_qty = args.get("return_quantity")
     return_qty = int(raw_qty) if raw_qty is not None else None
-    return actions.execute_refund(
-        order_id=str(args.get("order_id", "")).strip(),
-        user_id=ctx.user_id,
-        refund_type=str(args.get("refund_type", "")).strip(),
-        return_quantity=return_qty,
-        approved_by_human=False,
-        db_path=ctx.db_path,
-        request_key=ctx.request_key,
-    )
+    return ctx.adapter.finance.refund(ctx.user_id, {
+        "order_id": str(args.get("order_id", "")).strip(),
+        "refund_type": str(args.get("refund_type", "")).strip(),
+        "return_quantity": return_qty,
+        "reason_type": str(args.get("reason_type") or "no_reason"),
+        "evidence_id": str(args.get("evidence_id") or ""),
+    }, ctx.request_key)
 
 
 def _issue_apology_coupon(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return actions.issue_apology_coupon(
-        order_id=str(args.get("order_id", "")).strip(),
-        user_id=ctx.user_id,
-        amount=float(args.get("amount", 0)),
-        reason=str(args.get("reason", "")),
-        approved_by_human=False,
-        db_path=ctx.db_path,
-        request_key=ctx.request_key,
-    )
+    return ctx.adapter.finance.coupon(ctx.user_id, {
+        "order_id": str(args.get("order_id", "")).strip(),
+        "amount": float(args.get("amount", 0)), "reason": str(args.get("reason", "")),
+    }, ctx.request_key)
 
 
 def _get_financial_request_status(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return finance.query_request(ctx.user_id, str(args.get("request_key", "")), ctx.db_path)
+    return ctx.adapter.finance.request_status(ctx.user_id, str(args.get("request_key", "")))
 
 
 def _escalate_to_human(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     raw_oid = args.get("order_id")
     order_id = str(raw_oid).strip() if raw_oid else None
-    return actions.escalate_to_human(
+    return ctx.adapter.commerce.escalate(
         user_id=ctx.user_id,
         summary=str(args.get("summary", "")),
         order_id=order_id,
         suggested_plan=str(args.get("suggested_plan", "")),
-        db_path=ctx.db_path,
         request_key=ctx.request_key,
     )
 
 
 def _prepare_order_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return actions.prepare_order_draft(
+    return ctx.adapter.commerce.prepare_draft(
         product_id=str(args.get("product_id", "")).strip(),
         user_id=ctx.user_id,
         quantity=int(args.get("quantity", 1) or 1),
         shipping_address=str(args.get("shipping_address", "")),
-        db_path=ctx.db_path,
         request_key=ctx.request_key,
     )
 
@@ -432,6 +422,15 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                         "type": "integer",
                         "description": "仅 return_refund 时可选：拆单部分退货件数，不传则整单全退",
                     },
+                    "reason_type": {
+                        "type": "string",
+                        "enum": ["no_reason", "quality_issue", "damaged_in_transit"],
+                        "description": "退货原因；质量或破损必须关联已验证归属的图片凭证并由人工审批",
+                    },
+                    "evidence_id": {
+                        "type": "string",
+                        "description": "质量或破损申请必填：当前订单上传的图片凭证编号",
+                    },
                 },
                 "required": ["order_id", "refund_type"],
             },
@@ -635,14 +634,16 @@ def _recover_tool_internal(name: str, arguments_raw: str, ctx: ToolContext,
     """恢复未拿到结果的工具；只读可重查，写操作须由后端核验后才允许重放。"""
     if get_tool_risk_level(name) == "L1":
         return execute_tool(name, arguments_raw, ctx, guardrail_chain=guardrail_chain)
-    if name in (finance.FINANCIAL_TOOLS | actions.IDEMPOTENT_TOOLS) and ctx.request_key:
-        # 当前适配器的变更与申请结果在一个 SQLite 事务中；无记录意味着该事务未生效。
-        # 外部支付适配器需要先查询渠道，不可照搬这个分支。
-        if not query_only:
+    if name in (FINANCIAL_TOOLS | IDEMPOTENT_TOOLS) and ctx.request_key:
+        # 只有本地原子事务可把“无原结果”解释为未执行；外部渠道只查状态。
+        if not query_only and ctx.adapter.replay_missing_safe:
             return execute_tool(name, arguments_raw, ctx, guardrail_chain=guardrail_chain)
         args = json.loads(arguments_raw)
-        previous = (finance.get_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
-                    if name in finance.FINANCIAL_TOOLS else actions.get_write_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path))
+        try:
+            previous = (ctx.adapter.finance.recover(ctx.user_id, ctx.request_key, name, args)
+                        if name in FINANCIAL_TOOLS else ctx.adapter.commerce.recover_action(ctx.user_id, ctx.request_key, name, args))
+        except Exception:
+            previous = None
         if previous is not None:
             return normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name]) or _build_tool_error("原结果无效", tool_name=name)
     return {
@@ -685,19 +686,25 @@ def _execute_tool_internal(
             recovery_hint="请输出严格合法的 JSON 对象参数（核对引号与必填字段）后再重试一次。",
         )
 
-    if name in finance.FINANCIAL_TOOLS and ctx.request_key:
+    if name in FINANCIAL_TOOLS and ctx.request_key:
         try:
-            previous = finance.get_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
+            previous = ctx.adapter.finance.recover(ctx.user_id, ctx.request_key, name, args)
         except (ValueError, TypeError, ArithmeticError) as exc:
             return _build_tool_error(str(exc), tool_name=name, decision_code="INVALID_TOOL_ARGS")
+        except Exception:
+            logging.exception("资金原结果核验失败: %s", name)
+            return {"ok": False, "risk_level": TOOL_RISK_LEVELS[name], "status": "UNKNOWN",
+                    "decision_code": "TOOL_RESULT_UNKNOWN", "retryable": False,
+                    "data": {"executed": False, "result_unknown": True,
+                             "message": "渠道结果尚未确认，请勿重复提交。"}}
         if previous is not None:
             result = normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name], max_output_chars=max_output_chars)
             if previous.get("status") == "PENDING_APPROVAL" and result is not None:
                 result["guardrail_action"] = "REQUIRE_APPROVAL"
             return result or _build_tool_error("无法读取原操作结果", tool_name=name)
 
-    if name in actions.IDEMPOTENT_TOOLS and ctx.request_key:
-        previous = actions.get_write_result(ctx.user_id, ctx.request_key, name, args, ctx.db_path)
+    if name in IDEMPOTENT_TOOLS and ctx.request_key:
+        previous = ctx.adapter.commerce.recover_action(ctx.user_id, ctx.request_key, name, args)
         if previous is not None:
             return normalize_tool_result(name, previous, risk_level=TOOL_RISK_LEVELS[name], max_output_chars=max_output_chars) or _build_tool_error("无法读取原操作结果", tool_name=name)
 
@@ -709,6 +716,7 @@ def _execute_tool_internal(
             user_id=ctx.user_id,
             session_id=ctx.session_id,
             db_path=ctx.db_path,
+            adapter=ctx.adapter,
         )
     except Exception:
         # Fail-Closed：风控规则链自身发生任何意外异常时，一律阻断执行，且原始异常仅写私有日志不外泄
@@ -735,18 +743,25 @@ def _execute_tool_internal(
         }
 
     if decision.action == "REQUIRE_APPROVAL":
-        pending = approval.create_pending_approval(
-            session_id=ctx.session_id,
-            user_id=ctx.user_id,
-            order_id=decision.order_id,
-            tool_name=name,
-            tool_args=args,
-            computed_amount=decision.computed_amount,
-            audit_reason=decision.audit_reason,
-            rule_code=decision.rule_code,
-            db_path=ctx.db_path,
-            request_key=ctx.request_key,
-        )
+        try:
+            pending = ctx.adapter.finance.create_pending(
+                session_id=ctx.session_id,
+                user_id=ctx.user_id,
+                order_id=decision.order_id,
+                tool_name=name,
+                tool_args=args,
+                computed_amount=decision.computed_amount,
+                audit_reason=decision.audit_reason,
+                rule_code=decision.rule_code,
+                request_key=ctx.request_key,
+            )
+        except MCPOutcomeUnknown:
+            return {
+                "ok": False, "risk_level": TOOL_RISK_LEVELS[name], "status": "UNKNOWN",
+                "decision_code": "APPROVAL_OUTCOME_UNKNOWN", "retryable": False,
+                "data": {"executed": False, "result_unknown": True,
+                         "message": "审批申请状态尚未确认，请勿重复提交，需核对原申请。"},
+            }
         return {
             "ok": True,
             "risk_level": TOOL_RISK_LEVELS[name],
