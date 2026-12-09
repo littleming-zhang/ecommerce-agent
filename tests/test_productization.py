@@ -138,6 +138,26 @@ class ProductizationTransactionTests(unittest.TestCase):
         self.assertTrue(result["found"])
         self.assertIn("Headphone manual", result["results"][0]["citation"])
 
+    def test_custom_pdf_product_filter_keeps_unlabelled_public_documents(self) -> None:
+        from reportlab.pdfgen import canvas
+        output = io.BytesIO()
+        pdf = canvas.Canvas(output)
+        pdf.drawString(50, 750, "AirSound merchant manual USB-C charging troubleshooting")
+        pdf.save()
+        data_url = "data:application/pdf;base64," + base64.b64encode(output.getvalue()).decode()
+        document = merchant_data.import_pdf(data_url, "Merchant USB-C manual", "manual", self.path)
+        for product_id in ("P001", "SKU-42", "P006"):
+            with self.subTest(product_id=product_id):
+                result = search_knowledge_base("AirSound USB-C charging", product_id=product_id,
+                                               category="manual", use_dense=True, db_path=self.path)
+                self.assertTrue(result["found"])
+                self.assertTrue(all(row["doc_id"] == document["doc_id"] for row in result["results"]))
+                self.assertEqual(result["retrieval_mode"], "pdf_bm25")
+                self.assertTrue(all(row["product_ids"] == [] for row in result["results"]))
+        # 放宽商品标签不能突破资料分类，或把没有词法证据的页面当成答案。
+        self.assertFalse(search_knowledge_base("USB-C charging", product_id="P001", category="sop", db_path=self.path)["found"])
+        self.assertFalse(search_knowledge_base("UnlistedReleaseDate", product_id="P001", db_path=self.path)["found"])
+
 
 if __name__ == "__main__":
     unittest.main()

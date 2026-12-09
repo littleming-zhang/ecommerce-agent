@@ -170,9 +170,12 @@ def search_knowledge_base(
         if not custom_chunks:
             visible += [{**c, "text": c["public_text"], "audience": "public", "published_excerpt": True}
                         for c in chunks if c.get("audience") == "internal" and c.get("public_text")]
-    candidates = [c for c in visible if c.get("audience", "internal") == audience
-                  and (not category or c["category"] == category)
-                  and (not product_id or product_id in c["product_ids"])]
+    scoped = [c for c in visible if c.get("audience", "internal") == audience
+              and (not category or c["category"] == category)]
+    candidates = [c for c in scoped if not product_id or product_id in c["product_ids"]]
+    # 上传文档尚未标注商品关联；只在商品筛选无结果时回退，仍保留分类和公开权限。
+    if not candidates and product_id and custom_chunks:
+        candidates = [c for c in scoped if not c["product_ids"]]
     if not candidates:
         return {"found": False, "results": [], "message": "当前筛选条件下没有资料"}
 

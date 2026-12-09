@@ -47,6 +47,8 @@ def prefetch_read_context(
     tool_ctx: ToolContext,
     on_tool_event: ToolEventCallback | None,
     emit: Callable[[str, dict[str, Any]], None],
+    *,
+    record_result: Callable[[str, str, dict[str, Any]], None] | None = None,
 ) -> str | None:
     """Add one safe L1 result to the tool transcript before the model answers.
 
@@ -77,6 +79,8 @@ def prefetch_read_context(
         # normal agent loop from taking over or using its existing degradation.
         result = {"ok": False, "risk_level": "L1", "decision_code": "PREFETCH_UNAVAILABLE",
                   "error": "预取资料暂不可用，请按正常工具流程核验或转人工。"}
+    if record_result is not None:
+        record_result(tool_name, raw_args, result)
     result_json = context.add_tool_result(tool_call_id, result)
     emit("tool.after", {"step": 0, "tool_name": tool_name, "raw_args": raw_args,
                         "risk_level": "L1", "result": result, "server_prefetch": True})

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,6 +79,21 @@ class TestCheckpoint(unittest.TestCase):
         self.assertEqual(self.run_turn(restored, context, resume=True), "恢复成功")
         self.assertEqual(client.requests[0], restored.requests[0])
         self.assertEqual(sum(m["role"] == "user" for m in context.to_messages()), 1)
+
+    def test_resume_before_model_preserves_prefetch_deduplication(self):
+        query = "我那笔订单目前是什么状态？"
+        with patch("agent.preflight.execute_tool", wraps=execute_tool) as prefetched:
+            with self.assertRaises(Crash):
+                run_agent_turn(Client([Crash()]), "mock", ConversationContext(), self.ctx,
+                               query, run_id="prefetch-resume", checkpoint_store=self.store)
+            resumed_call = NS(content="", tool_calls=[NS(id="repeat", function=NS(name="list_my_orders", arguments="{}"))])
+            restored = ConversationContext()
+            with patch("agent.loop.execute_tool", wraps=execute_tool) as repeated:
+                run_agent_turn(Client([resumed_call, answer()]), "mock", restored, self.ctx,
+                               query, run_id="prefetch-resume", resume=True, checkpoint_store=self.store)
+            prefetched.assert_called_once()
+            repeated.assert_not_called()
+        self.assertEqual(json.loads(restored.to_messages()[-2]["content"])["decision_code"], "DUPLICATE_TOOL_CALL")
 
     def test_before_tool_restores_plan_without_reasking_model(self):
         self.store.crash_at = "BEFORE_TOOL"

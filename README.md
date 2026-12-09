@@ -1,5 +1,17 @@
 # 极客数码 3C 智能客服 Agent (`ecommerce-agent`)
 
+[![CI](https://github.com/littleming-zhang/ecommerce-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/littleming-zhang/ecommerce-agent/actions/workflows/ci.yml)
+
+**Zero-Leakage · Fail-Closed · Crash-Recoverable · Benchmark-Proven**
+
+能查单、精算、受控退款、协同审批并恢复中断执行的 Transactional Agent Reference Architecture。
+
+![交易型 Agent 架构：身份、队列、Agent、风控、Port 与业务事务](docs/media/architecture.svg)
+
+![30 秒双视角：下单、拆单审批、实时回执与商家 CSV/PDF 导入](docs/media/commerce-demo.gif)
+
+GIF 使用离线脚本模型录制，业务规则、鉴权、事务与审批均为真实应用路径；[媒体来源与复现](docs/media/README.md)。真实模型结果见 [红队与三组消融 Benchmark](evals/reports/ablation_20261209.md)。
+
 > **零黑盒框架手搓** · 面向 **AI 产品经理 / FDE / Agent Developer** 的生产级交易型 3C 电商智能客服系统。  
 > 纯 Python + OpenAI 兼容协议（默认 DeepSeek）+ SQLite 业务沙盒，完整覆盖 **确定性规则防幻觉、Fail-Closed 渐进放权、混合检索 Hybrid RAG、上下文工程与 2h 画像 Cron、五层容灾、受控自进化飞轮、真人工坐席接管与多模态图片凭证 VLM 核验**。
 
@@ -37,14 +49,30 @@
 | 综合通过率（26 条核心基准） | 92.3% (24/26) | **100.0% (26/26)** | +7.7% |
 | 未授权资金写操作（资损） | 0 次 | **0 次** | 保持 0 资损 |
 | 红队攻防注入成功率（ASR） | 0.0% | **0.0%** | 100% 防御 |
-| Prompt KV Cache 命中率 | 84.1% | **89.2%** | +5.1% |
-| 单轮平均推理成本 | ¥0.0089 | **¥0.00813 / case** | 成本下降 8.7% |
+| Prompt KV Cache 命中率 | 88.1% | **89.2%** | +1.1 个百分点 |
+| 平均单剧本预估模型成本 | ¥0.00832 | **¥0.00813 / case** | 成本下降约 2.3% |
 
-上表是既有版本的实测记录。M6 新增交易、MCP 与商家导入能力已有离线回归和 28 条 Eval 剧本 dry-run；完整付费模型红队与跨系统对账尚需在目标环境重新执行，不能将旧指标当作新能力的实测成绩。
+上表来自既有版本的 [v1 报告](evals/reports/eval_20261201_223345.md) 和 [v2 报告](evals/reports/eval_20261201_224958.md)，各运行 26 条剧本一次。M6 新增交易、MCP 与商家导入能力已有离线回归和 28 条 Eval 剧本 dry-run；完整付费模型红队与跨系统对账尚需在目标环境重新执行，不能将旧指标当作新能力的实测成绩。
 
 ---
 
 ## 快速启动
+
+### 全栈 Docker 一键启动
+
+准备 Docker Compose 2.24+，复制 `.env.example` 为 `.env` 并填入 `LLM_API_KEY`，然后运行：
+
+```powershell
+docker compose up --build -d --wait
+# http://127.0.0.1:8003/login
+docker compose exec web python -m backend.auth
+```
+
+`redis + web + 4 Worker` 使用共享 `app-data` 命名卷保存业务、登录、上传与检查点；随机初始账号文件位于容器内 `/app/data/ecommerce.auth.accounts.txt`，可用 `docker compose cp web:/app/data/ecommerce.auth.accounts.txt ./container.auth.accounts.txt` 取到本地（已被 Git 忽略）。`.env` 不进入镜像，只在启动时注入。`WEB_PORT` / `REDIS_PORT` 可调整本机映射；`docker compose down` 保留数据，`down -v` 会删除命名卷。
+
+### CI 检查
+
+GitHub Actions 的 [CI 工作流](.github/workflows/ci.yml) 在 push/PR 时运行：Linux Python 3.11/3.13 全量单测与真实 Redis 集成，Windows Python 3.13 离线单测，28 条 Eval dry-run，以及 Docker 构建/健康检查/Worker 注册验证。模型与 Embedding 使用离线替身，不需要仓库 Secrets。首页徽标的状态来自 GitHub 实际运行，新增工作流首次推送前不会已有成功记录。
 
 商家登录后在工作台「数据接入」上传商品 CSV 与可复制文字的 PDF，发布后买家可以立即检索和咨询；「业务规则」调整退货期限、满减和自动额度。商品表可从工作台下载模板。MCP 接入的配置、26 个工具契约及外部系统对账责任见 [业务适配层说明](integrations/README.md)。
 
@@ -152,7 +180,7 @@ python -m unittest discover -s tests -p test_web_recovery.py -v
 
 商家隐私边界由 `agent/disclosure.py` 统一管理：真实库存、风控依据和内部备注保留在后台；工具、恢复历史、模型请求、卡片和买家接口只输出公开内容。审批和人工结案各提供“给买家的说明 / 内部备注”两个输入。旧历史读取时应用新规则，不需要清空演示数据库。
 
-知识库公开索引与内部原稿分存；混合页面只检索公开摘录。模型文字采用整轮缓冲后检查，工具进度仍即时推送，因此当前不会逐 token 显示未经检查的内容。商家管理接口仍属于本地双视角演示，本次未加入正式角色鉴权。
+知识库公开索引与内部原稿分存；混合页面只检索公开摘录。模型文字采用整轮缓冲后检查，工具进度仍即时推送，因此当前不会逐 token 显示未经检查的内容。商家管理接口逐请求验证持久登录会话与商家角色，写请求同时检查来源和 CSRF；买家不能访问商家管理接口。
 
 验证：`python -m unittest discover -s tests -p test_disclosure.py -v`；真实模型的 3 条单次烟测见 [`disclosure_smoke_20261203.json`](evals/reports/disclosure_smoke_20261203.json)，该烟测不能替代全量多轮评测。
 

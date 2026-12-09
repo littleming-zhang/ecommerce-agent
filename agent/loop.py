@@ -161,7 +161,8 @@ def _run_loop(runtime: RunRuntime, client: Any, context: ConversationContext,
             context.add_assistant_message(SimpleNamespace(content=privacy_reply, tool_calls=[]))
             result = finish(privacy_reply, privacy_preflight=True)
             return result
-        prefetch_read_context(user_input, context, tool_ctx, on_tool_event, emit)
+        prefetch_read_context(user_input, context, tool_ctx, on_tool_event, emit,
+                              record_result=loop_guard.record_after_call)
     else:
         emit("turn.start", {"user_input": user_input, "resumed": True})
 

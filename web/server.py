@@ -545,6 +545,7 @@ def create_server(service: ChatService, host: str = "127.0.0.1", port: int = 800
 def main() -> None:
     parser = argparse.ArgumentParser(description="启动极客数码双视角客服控制台")
     parser.add_argument("--port", type=int, default=8000, help="本地端口，默认 8000")
+    parser.add_argument("--host", default="127.0.0.1", help="监听地址；容器使用 0.0.0.0")
     args = parser.parse_args()
     client, model = create_llm_client()
     execution_mode = os.getenv('AGENT_EXECUTION_MODE', 'rq').lower()
@@ -560,7 +561,7 @@ def main() -> None:
         enable_graceful_degradation=True,
         recover_on_start=not use_rq,
     )
-    server = create_server(service, port=args.port, queue_service=task_service,
+    server = create_server(service, host=args.host, port=args.port, queue_service=task_service,
                            max_http_requests=int(os.getenv("HTTP_MAX_REQUESTS", "128")))
 
     shutdown_started = threading.Event()

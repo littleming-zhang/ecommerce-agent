@@ -1,0 +1,55 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.13']
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 5
+    env:
+      EMBEDDING_OFFLINE_ONLY: '1'
+      VISION_OFFLINE_ONLY: '1'
+      RQ_INTEGRATION_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '${{ matrix.python }}'
+          cache: pip
+      - run: python -m pip install -e ".[kb,mcp]"
+      - run: python -m unittest discover -s tests -v
+      - run: python -m evals.run_eval --dry-run
+  windows:
+    runs-on: windows-latest
+    env:
+      EMBEDDING_OFFLINE_ONLY: '1'
+      VISION_OFFLINE_ONLY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: python -m pip install -e ".[kb,mcp]"
+      - run: python -m unittest discover -s tests -v
+      - run: python -m evals.run_eval --dry-run
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated smoke environment
+        run: |
+          printf 'LLM_API_KEY=ci-placeholder-no-network\nEMBEDDING_OFFLINE_ONLY=1\nVISION_OFFLINE_ONLY=1\n' > .env
+      - run: docker compose up --build -d --wait
+      - run: docker compose exec -T web python scripts/container_smoke.py
+      - if: always()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down -v

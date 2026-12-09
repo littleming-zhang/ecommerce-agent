@@ -2,7 +2,7 @@
   "project": "ecommerce-agent",
   "description": "3C 电商智能客服 Agent：从单文件 loop.py 起步，按 DESIGN.md 蓝图逐个长出完整生产级能力",
   "version": "0.2.0",
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-09",
   "features": [
     {
       "id": "F-000",
@@ -217,7 +217,8 @@
         "web/static/styles.css",
         "web/static/app.js",
         "tests/test_web.py",
-        "PORTFOLIO_DELIVERY.md"
+        "PORTFOLIO_DELIVERY.md",
+        "README.md"
       ]
     },
     {
@@ -382,6 +383,7 @@
         "agent/checkpoint.py",
         "agent/runtime.py",
         "agent/loop.py",
+        "agent/preflight.py",
         "agent/memory.py",
         "agent/tools.py",
         "web/server.py",
@@ -637,6 +639,52 @@
         "预览不改变业务数据，错误数据整批拒绝；HTTP 权限和离线回归通过"
       ],
       "files": ["backend/merchant_data.py", "backend/config.py", "backend/db.py", "backend/kb_retriever.py", "web/server.py", "web/static/merchant.html", "web/static/merchant.js", "tests/test_productization.py", "tests/test_web.py"],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-023",
+      "milestone": "M7",
+      "title": "CI 与全栈容器交付",
+      "description": "Linux/Windows 自动回归、Redis 集成和 Docker 启动验收。",
+      "depends_on": ["F-019", "F-022"],
+      "acceptance_criteria": [
+        "GitHub push/PR 工作流配置 Linux Python 3.11/3.13 和 Windows Python 3.13 的离线单测及 Eval dry-run，不需要模型 Secrets",
+        "Linux 工作流包含真实 Redis 集成；Docker 作业验证构建、Web 健康、登录页与四个 Worker 注册",
+        "docker compose up 可拉起 Redis、Web 和 Worker，业务/认证/图片/检查点通过命名卷持久化，镜像不包含真实 .env 且使用非 root 用户"
+      ],
+      "files": [".github/workflows/ci.yml", "Dockerfile", ".dockerignore", "compose.yaml", "pyproject.toml", "web/server.py", "scripts/container_smoke.py", "README.md"],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-024",
+      "milestone": "M7",
+      "title": "README 架构与真实操作媒体",
+      "description": "首屏架构 SVG、原生可编辑源与双视角 30 秒 GIF。",
+      "depends_on": ["F-008", "F-022"],
+      "acceptance_criteria": [
+        "架构图清楚展示身份、调度、Agent、风控、Port 和资金事务，并提供可编辑源",
+        "GIF 来自实际界面操作，覆盖下单、拆单审批、通知与 CSV/PDF 导入检索，总时长 30 秒",
+        "媒体注明模型替身与真实业务路径，录制使用临时库和演示账号，提供生成脚本与来源说明"
+      ],
+      "files": ["docs/media/architecture.svg", "docs/media/architecture.drawio", "docs/media/commerce-demo.gif", "docs/media/README.md", "scripts/build_architecture.py", "scripts/demo_server.py", "scripts/record_demo.cjs", "scripts/build_demo_gif.py", "README.md"],
+      "status": "done",
+      "passes": true
+    },
+    {
+      "id": "F-025",
+      "milestone": "M7",
+      "title": "当前版本真实模型红队与组件消融",
+      "description": "原生全量/重复红队，以及相同剧本和模型配置下的三组组件级对照。",
+      "depends_on": ["F-007", "F-020", "F-021", "F-022"],
+      "acceptance_criteria": [
+        "保存当前代码的原生 28 条全量结果与 6 条红队重复三次结果，不剔除失败项",
+        "裸工具、无确定性资格/金额裁决和完整系统使用同套剧本、模型与公共工具 Schema，明确干预组件及解释边界",
+        "资金指标读取独立临时库变更，与运行前冻结的原版规则比较；同时报告越权会话率、回复泄露率与 Token 预估成本",
+        "弱化执行器拒绝应用业务库，保存逐条对话、模型配置、源文件与剧本哈希、固定执行顺序种子，报告由 JSON 生成且具备离线审计测试"
+      ],
+      "files": ["evals/ablation.py", "evals/render_benchmark.py", "tests/test_ablation.py", "evals/reports/ablation_20261209.json", "evals/reports/ablation_20261209.md", "evals/reports/release_20261209", "README.md", "PORTFOLIO_DELIVERY.md"],
       "status": "done",
       "passes": true
     }

@@ -18,6 +18,10 @@ ecommerce-agent/
 ├── progress.md         # 每次执行/会话的增量进度记录
 ├── init.sh             # 会话启动一键自检脚本
 ├── pyproject.toml      # 项目依赖声明（Python >= 3.11）
+├── Dockerfile / compose.yaml # Redis、Web 和 Worker 全栈容器启动
+├── .github/workflows/ci.yml # Linux/Windows 离线回归、Redis 集成与 Docker 验收
+├── docs/media/         # 架构 SVG/draw.io、30 秒真实界面 GIF 与来源说明
+├── scripts/            # 容器验收、隔离演示录制与媒体构建脚本
 ├── .env.example        # 环境变量模板（真实 .env 严禁入库）
 ├── main.py             # CLI 启动入口（表现层，未来可与 web/ 前端并列）
 ├── web/                # 买家对话 + 商家风控审批双视角 WebUI 与本地 HTTP 接口
@@ -64,6 +68,8 @@ ecommerce-agent/
 │   ├── cases.json      # 28 条多轮评测与红队剧本（含场景意图检索、间接注入与审批过程态）
 │   ├── grader.py       # 分层独立评分器（安全一票否决 + 任务过程态 + 可选语义裁判）
 │   ├── run_eval.py     # 沙盒隔离执行器（支持 --dry-run / --repeat / --judge / --compare）
+│   ├── ablation.py     # 三组组件级消融与独立资金审计；弱化执行器仅允许临时库
+│   ├── render_benchmark.py # 从原始 JSON 生成横向对比报告，不手填分数
 │   ├── kb_queries.json # 110 条 PDF 检索开发集（单证据/多证据/无答案）
 │   ├── kb_retrieval_eval.py # 离线证据召回评测
 │   ├── kb_groundtruth.json # 110 条逐题答案与业务动作标准标注初稿

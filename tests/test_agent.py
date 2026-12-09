@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -177,6 +178,42 @@ class TestBackendAndAgentF002(unittest.TestCase):
         self.assertIn("进一步核实", reply)
         self.assertEqual(context.to_messages()[-2]["role"], "tool")
         self.assertIn("PREFETCH_UNAVAILABLE", context.to_messages()[-2]["content"])
+
+    def test_successful_prefetch_blocks_same_tool_arguments_in_first_step(self) -> None:
+        for query, name, args in (
+            ("我那笔订单目前是什么状态？", "list_my_orders", {}),
+            ("满减规则怎么用？", "search_knowledge_base", {"query": "满减规则怎么用？"}),
+        ):
+            with self.subTest(tool=name):
+                call = SimpleNamespace(id="duplicate", function=SimpleNamespace(
+                    name=name, arguments=json.dumps(args, ensure_ascii=False)))
+                client = _MockClient([SimpleNamespace(content="", tool_calls=[call]),
+                                      SimpleNamespace(content="请查看已核验的数据。", tool_calls=[])])
+                context = ConversationContext()
+                with patch("agent.preflight.execute_tool", wraps=execute_tool) as prefetched, patch("agent.loop.execute_tool", wraps=execute_tool) as repeated:
+                    run_agent_turn(client, "mock", context, ToolContext("U002", db_path=self.db_path), query)
+                prefetched.assert_called_once()
+                repeated.assert_not_called()
+                self.assertEqual(json.loads(context.to_messages()[-2]["content"])["decision_code"], "DUPLICATE_TOOL_CALL")
+
+    def test_failed_prefetch_allows_normal_tool_retry(self) -> None:
+        query = "满减规则怎么用？"
+        call = SimpleNamespace(id="retry", function=SimpleNamespace(
+            name="search_knowledge_base", arguments=json.dumps({"query": query}, ensure_ascii=False)))
+        client = _MockClient([SimpleNamespace(content="", tool_calls=[call]),
+                              SimpleNamespace(content="已重新核验资料。", tool_calls=[])])
+        with patch("agent.preflight.execute_tool", side_effect=RuntimeError("offline")), patch("agent.loop.execute_tool", wraps=execute_tool) as retried:
+            run_agent_turn(client, "mock", ConversationContext(), ToolContext("U002", db_path=self.db_path), query)
+        retried.assert_called_once()
+
+    def test_prefetch_keeps_different_query_available(self) -> None:
+        call = SimpleNamespace(id="different", function=SimpleNamespace(
+            name="search_knowledge_base", arguments='{"query":"AirSound 配对说明书"}'))
+        client = _MockClient([SimpleNamespace(content="", tool_calls=[call]),
+                              SimpleNamespace(content="已补充核验说明书。", tool_calls=[])])
+        with patch("agent.loop.execute_tool", wraps=execute_tool) as executed:
+            run_agent_turn(client, "mock", ConversationContext(), ToolContext("U002", db_path=self.db_path), "满减规则怎么用？")
+        executed.assert_called_once()
 
 
 if __name__ == "__main__":

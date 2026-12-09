@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+data
+.cache
+node_modules
+.venv
+venv
+__pycache__
+**/__pycache__
+*.egg-info
+docs/media/*.gif
+docs/media/frames

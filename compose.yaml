@@ -3,7 +3,7 @@ services:
     image: redis:7.4-alpine
     command: [redis-server, --appendonly, 'yes', --appendfsync, everysec, --maxmemory-policy, noeviction]
     ports:
-      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -12,5 +12,49 @@ services:
       timeout: 3s
       retries: 5
 
+  web:
+    build: .
+    image: ecommerce-agent:local
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      AGENT_EXECUTION_MODE: rq
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8003}:8000'
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 15s
+    stop_grace_period: 30s
+
+  worker:
+    image: ecommerce-agent:local
+    build: .
+    init: true
+    command: [python, -m, execution.worker, --workers, '4']
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      AGENT_EXECUTION_MODE: rq
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      web:
+        condition: service_healthy
+    stop_grace_period: 240s
+
 volumes:
   redis-data:
+  app-data:
